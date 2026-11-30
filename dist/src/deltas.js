@@ -107,7 +107,9 @@ export function formatPreFlightDeltas(deltas) {
         lines.push(`  • ${formatDelta(delta)}`);
     }
     if (deltas.estimated_total_savings > 0) {
-        const totalPercent = (deltas.estimated_total_savings / deltas.original_tokens) * 100;
+        const totalPercent = deltas.original_tokens > 0
+            ? (deltas.estimated_total_savings / deltas.original_tokens) * 100
+            : 0;
         lines.push('');
         lines.push(`Total estimated savings: ~${deltas.estimated_total_savings} tokens (${Math.round(totalPercent * 10) / 10}%)`);
     }

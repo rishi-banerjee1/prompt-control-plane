@@ -42,13 +42,13 @@ describe('stableStringify', () => {
   });
 
   it('handles null and undefined', () => {
-    assert.equal(stableStringify(null), '');
+    assert.equal(stableStringify(null), 'null');
     assert.equal(stableStringify(undefined), '');
   });
 
   it('handles primitives', () => {
     assert.equal(stableStringify(42), '42');
-    assert.equal(stableStringify('hello'), 'hello');
+    assert.equal(stableStringify('hello'), '"hello"');
     assert.equal(stableStringify(true), 'true');
   });
 
@@ -58,6 +58,13 @@ describe('stableStringify', () => {
     const str1 = stableStringify(obj1);
     const str2 = stableStringify(obj2);
     assert.equal(str1, str2);
+  });
+
+  it('escapes keys and string values as valid JSON and rejects cycles', () => {
+    assert.equal(stableStringify({ 'a"b': 'line\nquote"' }), '{"a\\"b":"line\\nquote\\""}');
+    const cyclic: Record<string, unknown> = {};
+    cyclic.self = cyclic;
+    assert.throws(() => stableStringify(cyclic), /circular/i);
   });
 });
 

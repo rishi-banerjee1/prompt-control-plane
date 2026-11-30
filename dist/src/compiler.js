@@ -401,20 +401,37 @@ function compileGeneric(spec, context) {
  * Handles import blocks, large comments, blank line collapsing.
  * Returns pre-compressed text for pipeline input.
  */
-function applyLegacyCompression(context) {
-    let compressed = context;
+function applyLegacyCompression(context, zones, preserved) {
+    const lines = context.split('\n');
+    const protectedLines = new Set(preserved);
+    for (const zone of zones)
+        for (let i = zone.startLine; i <= zone.endLine; i += 1)
+            protectedLines.add(i);
+    const placeholders = new Map();
+    let compressed = lines.map((line, index) => {
+        if (!protectedLines.has(index))
+            return line;
+        const token = `\u0000PCP_PROTECTED_${index}\u0000`;
+        placeholders.set(token, line);
+        return token;
+    }).join('\n');
     const removed = [];
     const originalLength = context.length;
+    const touchesProtectedLine = (match) => match.includes('\u0000PCP_PROTECTED_');
     // Remove import blocks (keep first 5 lines of imports, summarize the rest)
     // Use [^\n]* instead of .* to prevent cross-line backtracking (ReDoS safe)
     const importBlockPattern = /^(?:import\s[^\n]*\n){6,}/gm;
     compressed = compressed.replace(importBlockPattern, (match) => {
+        if (touchesProtectedLine(match))
+            return match;
         const lines = match.trim().split('\n');
         removed.push(`Trimmed ${lines.length - 5} import statements (kept first 5)`);
         return lines.slice(0, 5).join('\n') + `\n// ... ${lines.length - 5} more imports\n`;
     });
     // Remove large comment blocks (> 5 lines)
     compressed = compressed.replace(/\/\*[\s\S]{200,}?\*\//g, (match) => {
+        if (touchesProtectedLine(match))
+            return match;
         const lines = match.split('\n').length;
         removed.push(`Removed ${lines}-line block comment`);
         return '/* ... (large comment removed for brevity) */';
@@ -425,7 +442,9 @@ function applyLegacyCompression(context) {
         removed.push('Collapsed excessive blank lines');
     }
     // Remove trailing whitespace
-    compressed = compressed.replace(/[ \t]+$/gm, '');
+    compressed = compressed.replace(/[ \t]+$/gm, (match) => touchesProtectedLine(match) ? match : '');
+    for (const [token, line] of placeholders)
+        compressed = compressed.replace(token, line);
     return { compressed, removed };
 }
 /**
@@ -434,17 +453,21 @@ function applyLegacyCompression(context) {
  * Returns pipeline result with audit trail.
  */
 function runCompressionPipeline(context, config) {
-    // Apply legacy compression first
-    const { compressed: legacyCompressed, removed: legacyRemoved } = applyLegacyCompression(context);
     const mode = config.mode || 'standard';
-    const zones = scanZones(legacyCompressed);
-    const preserved = markPreservedLines(legacyCompressed.split('\n'), config.preservePatterns);
+    const warnings = [];
+    const initialZones = scanZones(context);
+    const initialPreserved = markPreservedLines(context.split('\n'), config.preservePatterns, warnings);
+    const { compressed: legacyCompressed, removed: legacyRemoved } = applyLegacyCompression(context, initialZones, initialPreserved);
+    const lineContext = (text) => ({
+        zones: scanZones(text),
+        preserved: markPreservedLines(text.split('\n'), config.preservePatterns, warnings),
+    });
     const originalTokens = estimatePromptTokens(context);
     let current = legacyCompressed;
     const heuristics_applied = [];
     const removed_sections = [...legacyRemoved]; // Start with legacy removals
-    const warnings = [];
     // ─── H2: License/header strip (top 40 lines only) ─────────────────────────
+    let { zones, preserved } = lineContext(current);
     const h2Result = applyH2_LicenseStrip(current, zones, preserved);
     if (h2Result.applied) {
         current = h2Result.compressed;
@@ -452,6 +475,7 @@ function runCompressionPipeline(context, config) {
         removed_sections.push(...h2Result.removed);
     }
     // ─── H3: Collapse 5+ consecutive // comment lines ─────────────────────────
+    ({ zones, preserved } = lineContext(current));
     const h3Result = applyH3_CommentCollapse(current, zones, preserved);
     if (h3Result.applied) {
         current = h3Result.compressed;
@@ -459,6 +483,7 @@ function runCompressionPipeline(context, config) {
         removed_sections.push(...h3Result.removed);
     }
     // ─── H1: Collapse consecutive exact duplicate lines ──────────────────────
+    ({ zones, preserved } = lineContext(current));
     const h1Result = applyH1_DuplicateCollapse(current, zones, preserved);
     if (h1Result.applied) {
         current = h1Result.compressed;
@@ -466,6 +491,7 @@ function runCompressionPipeline(context, config) {
         removed_sections.push(...h1Result.removed);
     }
     // ─── H4: Collapse comment-only stubs ────────────────────────────────────
+    ({ zones, preserved } = lineContext(current));
     const h4Result = applyH4_StubCollapse(current, zones, preserved, mode, config.enableStubCollapse || false);
     if (h4Result.applied) {
         current = h4Result.compressed;
@@ -474,6 +500,7 @@ function runCompressionPipeline(context, config) {
     }
     // ─── H5: Middle truncation (aggressive mode only) ────────────────────────
     if (mode === 'aggressive') {
+        ({ zones, preserved } = lineContext(current));
         const h5Result = applyH5_MiddleTruncate(current, zones, preserved, config.tokenBudget || 8000);
         if (h5Result.applied) {
             current = h5Result.compressed;
@@ -640,7 +667,7 @@ function applyH4_StubCollapse(text, zones, preserved, mode, enableStubCollapse) 
                 continue;
             }
             // Aggressive mode: collapse only if enableStubCollapse
-            if (mode === 'aggressive' && !enableStubCollapse) {
+            if (!enableStubCollapse) {
                 continue;
             }
             lines[i] = '{ /* stub */ }';
@@ -703,18 +730,24 @@ function applyH5_MiddleTruncate(text, zones, preserved, tokenBudget) {
     for (let i = endLineIdx; i < lines.length; i++)
         keepSet.add(i);
     preserved.forEach((lineNum) => keepSet.add(lineNum));
+    for (const zone of zones) {
+        for (let i = zone.startLine; i <= zone.endLine; i += 1)
+            keepSet.add(i);
+    }
     // Reconstruct with truncation placeholder
     const result = [];
     let lastKept = -1;
+    let markerInserted = false;
     for (let i = 0; i < lines.length; i++) {
         if (keepSet.has(i)) {
             result.push(lines[i]);
             lastKept = i;
         }
-        else if (i === startLineIdx + 1 && lastKept === startLineIdx) {
+        else if (!markerInserted) {
             // Insert placeholder at first gap
             const tokensRemoved = currentTokens - tokensToKeep;
             result.push(`… [middle section truncated: ~${tokensRemoved} tokens removed to fit budget; mode=aggressive] …`);
+            markerInserted = true;
         }
     }
     const tokensRemoved = currentTokens - tokensToKeep;

@@ -186,11 +186,8 @@ export function optimize(
   // 4. Checklist: structural coverage of the compiled output
   const checklist = generateChecklist(compiled);
 
-  // 5. Estimate cost — join prompt+context with delimiter (not naive concatenation)
-  const costInput = context
-    ? `${compiled}\n\n---\n\n${context}`
-    : compiled;
-  const cost = estimateCost(costInput, intent.task_type, intent.risk_level, target);
+  // 5. Estimate the prompt sent to the model. Compilation already embeds context.
+  const cost = estimateCost(compiled, intent.task_type, intent.risk_level, target);
 
   return { intent, quality, compiled, changes, checklist, cost };
 }

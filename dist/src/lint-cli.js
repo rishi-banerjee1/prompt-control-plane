@@ -6,7 +6,7 @@ import { readFileSync, writeFileSync, statSync, readdirSync, existsSync, mkdirSy
 import { resolve, extname, dirname, basename, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { randomUUID } from 'node:crypto';
-import { analyzePrompt, detectTaskType, scorePrompt, runRules, classifyComplexity, compressContext, estimateCost, estimateTokens, routeModel, computeRiskScore, optimize, evaluatePolicyViolations, checkRiskThreshold, } from './api.js';
+import { analyzePrompt, detectTaskType, scorePrompt, runRules, classifyComplexity, compressContext, estimateCost, estimateTokens, routeModel, computeRiskScore, computeRiskScoreWithCustomRules, optimize, evaluatePolicyViolations, checkRiskThreshold, } from './api.js';
 import { sortIssues } from './sort.js';
 import { customRules } from './customRules.js';
 // ─── Version ─────────────────────────────────────────────────────────────────
@@ -172,7 +172,7 @@ function parseSubcommandArgs(argv) {
         json: false,
         quiet: false,
         pretty: false,
-        target: 'claude',
+        target: (loadConfig().default_target || 'claude'),
         context: null,
         contextFile: null,
         fileArg: null,
@@ -295,12 +295,19 @@ function parseSubcommandArgs(argv) {
 }
 // ─── Policy Enforcement Check ───────────────────────────────────────────────
 /** Check policy gates and exit 3 if blocked. Returns violation details for JSON output. */
-function checkPolicyGates(prompt, context, args) {
+async function checkPolicyGates(prompt, context, args) {
     const policyMode = getPolicyMode();
     if (policyMode !== 'enforce')
         return;
     const taskType = detectTaskType(prompt);
     const ruleResults = runRules(prompt, context, taskType);
+    const { riskScore, customRuleMatches } = await computeRiskScoreWithCustomRules(ruleResults, prompt, taskType);
+    ruleResults.push(...customRuleMatches.map(match => ({
+        rule_name: match.rule_id,
+        severity: match.severity === 'BLOCKING' ? 'blocking' : 'non_blocking',
+        triggered: match.matched,
+        message: match.description,
+    })));
     const violations = evaluatePolicyViolations(ruleResults, { policy_mode: 'enforce' });
     if (violations.length > 0) {
         if (args.json) {
@@ -322,7 +329,6 @@ function checkPolicyGates(prompt, context, args) {
         process.exit(3);
     }
     // Risk threshold check
-    const riskScore = computeRiskScore(ruleResults);
     const strictness = getStrictness();
     const riskCheck = checkRiskThreshold(riskScore.score, strictness);
     if (riskCheck.exceeded) {
@@ -345,7 +351,7 @@ async function handleOptimize(args) {
     const prompt = await resolveInput(args);
     const context = resolveContext(args);
     // Policy gate
-    checkPolicyGates(prompt, context, args);
+    await checkPolicyGates(prompt, context, args);
     const result = optimize(prompt, context, args.target);
     if (args.json) {
         writeJson(envelope('optimize', {
@@ -407,7 +413,7 @@ async function handleRoute(args) {
     const prompt = await resolveInput(args);
     const context = resolveContext(args);
     // Policy gate (risk threshold)
-    checkPolicyGates(prompt, context, args);
+    await checkPolicyGates(prompt, context, args);
     const taskType = detectTaskType(prompt);
     const complexity = classifyComplexity(prompt);
     const ruleResults = runRules(prompt, context, taskType);
@@ -528,7 +534,7 @@ async function handlePreflight(args) {
     const prompt = await resolveInput(args);
     const context = resolveContext(args);
     // Policy gate
-    checkPolicyGates(prompt, context, args);
+    await checkPolicyGates(prompt, context, args);
     const taskType = detectTaskType(prompt);
     const complexity = classifyComplexity(prompt);
     const intentSpec = analyzePrompt(prompt, context);
@@ -801,7 +807,11 @@ async function handleCheck(args) {
     if (args.strict && args.relaxed) {
         fatal('--strict and --relaxed are mutually exclusive', args.json);
     }
-    let threshold = THRESHOLDS.standard;
+    const config = loadConfig();
+    const configuredStrictness = THRESHOLDS[config.strictness] ?? THRESHOLDS.standard;
+    let threshold = config.threshold === THRESHOLDS.standard && configuredStrictness !== THRESHOLDS.standard
+        ? configuredStrictness
+        : (config.threshold ?? configuredStrictness);
     if (args.threshold !== null) {
         threshold = args.threshold;
     }
@@ -849,6 +859,7 @@ async function handleCheck(args) {
     }
     const results = [];
     for (const { source, text } of prompts) {
+        await checkPolicyGates(text, resolveContext(args), args);
         results.push(await lintPrompt(text, source, threshold));
     }
     const passed = results.filter(r => r.pass).length;
@@ -926,15 +937,17 @@ function generateHookScript(threshold) {
         '    const prompt = data.prompt || "";',
         '    if (prompt.length < 20) process.exit(0);',
         '',
-        '    const result = execFileSync("pcp", ["check", "--json", prompt], {',
+        '    const result = execFileSync("pcp", ["check", "--json", "--warn-only", "--threshold", "' + threshold + '", prompt], {',
         '      encoding: "utf-8", timeout: 10000, stdio: ["pipe", "pipe", "pipe"],',
         '    });',
         '    const parsed = JSON.parse(result);',
-        '    const score = parsed.score || 0;',
-        '    const pass = parsed.pass !== false;',
+        '    const check = parsed.results && parsed.results[0];',
+        '    if (!check) process.exit(0);',
+        '    const score = check.score || 0;',
+        '    const pass = check.pass !== false;',
         '',
         '    if (!pass || score < ' + threshold + ') {',
-        '      const issues = (parsed.issues || []).slice(0, 2).map(i => i.message).join("; ");',
+        '      const issues = (check.issues || []).slice(0, 2).map(i => i.message).join("; ");',
         '      const msg = "PCP Quality Gate: " + score + "/100. " + issues;',
         '      process.stdout.write(JSON.stringify({',
         '        hookSpecificOutput: {',
@@ -1027,9 +1040,9 @@ async function handleHookCommand(rawArgs) {
                 settings = JSON.parse(readFileSync(settingsPath, 'utf-8'));
             }
             catch (err) {
-                // File doesn't exist or is invalid JSON — start fresh
+                // Preserve existing settings when the JSON is corrupt. Ask the user to repair it first.
                 if (err && typeof err === 'object' && 'code' in err && err.code !== 'ENOENT') {
-                    // JSON parse error on existing file — still start fresh but that's expected
+                    throw new Error(`Refusing to overwrite invalid settings file: ${settingsPath}`);
                 }
             }
             // Merge hook — remove old PCP entries first, then add
@@ -1103,7 +1116,7 @@ async function handleHookCommand(rawArgs) {
                 }), fmtArgs);
             }
             else if (!isQuiet) {
-                process.stdout.write(removed ? 'PCP hook removed.\\n' : 'PCP hook was not installed.\\n');
+                process.stdout.write(removed ? 'PCP hook removed.\n' : 'PCP hook was not installed.\n');
             }
             process.exit(0);
         }

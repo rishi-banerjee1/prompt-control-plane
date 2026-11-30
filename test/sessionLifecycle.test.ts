@@ -229,7 +229,7 @@ describe('sessionLifecycle', async () => {
     await fs.rm(dir, { recursive: true });
   });
 
-  it('14. purgeByPolicy: only deletes session-*.json — does NOT touch other files', async () => {
+  it('14. purgeByPolicy: only deletes valid session JSON files — does NOT touch other files', async () => {
     const dir = mkdtempSync(path.join(tmpdir(), 'lifecycle-'));
 
     // Create non-session files that must survive purge
@@ -286,7 +286,7 @@ describe('sessionLifecycle', async () => {
     assert.equal(tmpFiles.length, 0, 'No temp files should remain after atomic write');
 
     // Verify the session file has correct permissions on POSIX
-    const sessionFiles = files.filter(f => f.startsWith('session-'));
+    const sessionFiles = files.filter(f => f.endsWith('.json'));
     assert.equal(sessionFiles.length, 1);
 
     await fs.rm(dir, { recursive: true });
@@ -299,7 +299,7 @@ describe('sessionLifecycle', async () => {
     await mgr.saveSession(createMockSession());
 
     const files = await fs.readdir(dir);
-    const sessionFile = files.find(f => f.startsWith('session-'));
+    const sessionFile = files.find(f => f.endsWith('.json'));
     assert.ok(sessionFile, 'Session file should exist');
 
     const stat = await fs.stat(path.join(dir, sessionFile!));

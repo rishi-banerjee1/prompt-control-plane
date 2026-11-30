@@ -183,6 +183,15 @@ describe('License key validation', () => {
     assert.equal(result.valid, false);
     if (!result.valid) assert.equal(result.error, 'malformed_key');
   });
+
+  it('rejects a non-string signature without throwing', () => {
+    const envelope = { payload: TEST_PAYLOAD, signature_hex: 123 };
+    const encoded = Buffer.from(JSON.stringify(envelope)).toString('base64url');
+    assert.deepEqual(validateLicenseKey(`pcp_${encoded}`, TEST_PUBLIC_KEY_PEM), {
+      valid: false,
+      error: 'malformed_key',
+    });
+  });
 });
 
 // ═══════════════════════════════════════════════════════════════════════════════

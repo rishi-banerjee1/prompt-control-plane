@@ -3,7 +3,7 @@ import type { AuditEntry } from './types.js';
 export declare const GENESIS_HASH = "0000000000000000000000000000000000000000000000000000000000000000";
 export declare class AuditLogger {
     private readonly dataDir;
-    private lastHash;
+    private appendTail;
     constructor(dataDir?: string);
     /**
      * Append an audit entry as a JSONL line with integrity hash chaining.
@@ -12,6 +12,8 @@ export declare class AuditLogger {
      * Chain: integrity_hash = SHA-256(prev_hash + JSON(entry_without_hash))
      */
     append(entry: AuditEntry): Promise<void>;
+    private appendEntry;
+    private withFileLock;
     /**
      * Get the integrity_hash of the last audit entry (for chaining).
      * Returns GENESIS_HASH if no entries exist.

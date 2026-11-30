@@ -1,5 +1,5 @@
 // sessionHistory.ts — Session persistence, retrieval, and hashing for v3.2.1.
-// Stores sessions as session-{id}.json in ~/.prompt-control-plane/
+// Reads the same <id>.json files used by LocalFsStorage in ~/.prompt-control-plane/sessions/.
 // No auto-purge (manual deletion only).
 
 import * as fs from 'node:fs/promises';
@@ -8,8 +8,9 @@ import * as path from 'node:path';
 import { createHash, randomBytes } from 'node:crypto';
 import { homedir } from 'node:os';
 import { log } from './logger.js';
+import { classifyComplexity } from './analyzer.js';
 import { customRules } from './customRules.js';
-import { runRules, computeRiskScore, calculateBuiltInRuleSetHash, RULES_VERSION } from './rules.js';
+import { runRules, computeRiskScoreWithCustomRules, calculateBuiltInRuleSetHash, RULES_VERSION } from './rules.js';
 import type {
   Session,
   SessionRecord,
@@ -24,6 +25,7 @@ import type {
 const DEFAULT_DATA_DIR = path.join(
   homedir(),
   '.prompt-control-plane',
+  'sessions',
 );
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -46,7 +48,7 @@ export class SessionHistoryManager {
   }
 
   /**
-   * Save session to disk: ~/.prompt-control-plane/session-{id}.json
+   * Save session to disk in the shared LocalFsStorage sessions directory.
    * No throwing — returns success status.
    */
   async saveSession(session: Session): Promise<boolean> {
@@ -55,7 +57,8 @@ export class SessionHistoryManager {
       await fs.mkdir(this.dataDir, { recursive: true });
 
       const sessionId = sanitizeSessionId(session.id);
-      const sessionPath = path.join(this.dataDir, `session-${sessionId}.json`);
+      if (!sessionId) return false;
+      const sessionPath = path.join(this.dataDir, `${sessionId}.json`);
 
       // Atomic write: exclusive-create temp file + rename (CodeQL js/insecure-temporary-file)
       // 'wx' flag = O_CREAT | O_EXCL | O_WRONLY — fails if file already exists, preventing symlink attacks
@@ -73,12 +76,13 @@ export class SessionHistoryManager {
   }
 
   /**
-   * Load session by ID: ~/.prompt-control-plane/session-{id}.json
+   * Load session by ID from the shared LocalFsStorage sessions directory.
    */
   async loadSession(sessionId: string): Promise<Session | null> {
     try {
       const sanitized = sanitizeSessionId(sessionId);
-      const sessionPath = path.join(this.dataDir, `session-${sanitized}.json`);
+      if (!sanitized) return null;
+      const sessionPath = path.join(this.dataDir, `${sanitized}.json`);
 
       const data = await fs.readFile(sessionPath, 'utf8');
       const session = JSON.parse(data) as Session;
@@ -107,7 +111,7 @@ export class SessionHistoryManager {
       await fs.mkdir(this.dataDir, { recursive: true });
 
       const files = await fs.readdir(this.dataDir);
-      const sessionFiles = files.filter((f) => f.startsWith('session-') && f.endsWith('.json'));
+      const sessionFiles = files.filter((f) => /^[a-zA-Z0-9-]+\.json$/.test(f));
 
       const records: SessionRecord[] = [];
 
@@ -115,6 +119,7 @@ export class SessionHistoryManager {
         try {
           const data = await fs.readFile(path.join(this.dataDir, file), 'utf8');
           const session = JSON.parse(data) as Session;
+          if (session.id !== file.replace(/\.json$/, '') || !Number.isFinite(session.created_at)) continue;
 
           // Filtering
           if (filter?.createdAfter && session.created_at < filter.createdAfter) continue;
@@ -179,9 +184,7 @@ export class SessionHistoryManager {
       if (!session) return null;
 
       // Infer complexity from available data (simplified)
-      const complexity: ReasoningComplexity = session.intent_spec.task_type === 'code_change'
-        ? 'analytical'
-        : 'simple_factual';
+      const complexity: ReasoningComplexity = classifyComplexity(session.raw_prompt, session.context).complexity;
 
       // Load custom rules and determine which applied to this prompt
       const customRulesList = await customRules.getRulesForTask(session.intent_spec.task_type);
@@ -202,8 +205,8 @@ export class SessionHistoryManager {
       const ruleSetVersion = RULES_VERSION;
 
       // Compute risk score using stored taskType from the session (not re-derived)
-      const ruleResults = runRules(session.raw_prompt, undefined, session.intent_spec.task_type);
-      const riskScore = computeRiskScore(ruleResults).score;
+      const ruleResults = runRules(session.raw_prompt, session.context, session.intent_spec.task_type);
+      const { riskScore } = await computeRiskScoreWithCustomRules(ruleResults, session.raw_prompt, session.intent_spec.task_type);
 
       return {
         schema_version: 1,
@@ -211,6 +214,7 @@ export class SessionHistoryManager {
         created_at: session.created_at,
         state: session.state,
         raw_prompt: session.raw_prompt,
+        ...(session.context !== undefined && { context: session.context }),
         compiled_prompt: session.compiled_prompt,
         quality_before: session.quality_before.total,
         confidence: session.quality_before.confidence,
@@ -220,7 +224,7 @@ export class SessionHistoryManager {
           target: session.target,
           task_type: session.intent_spec.task_type,
           complexity,
-          risk_score: riskScore,
+          risk_score: riskScore.score,
           custom_rules_applied: customRulesApplied,
           custom_rule_set_hash: customRuleSetHash,
           // v3.3.0: Enterprise metadata
@@ -237,7 +241,7 @@ export class SessionHistoryManager {
 
   /**
    * Purge sessions by policy. Two-step safe: mode must be explicit.
-   * Only deletes session-*.json files — never touches audit.log, config, license, usage.
+   * Only deletes session JSON files from the dedicated sessions directory.
    * deleted_session_ids capped at 100, always sorted lexicographic.
    */
   async purgeByPolicy(options: {
@@ -256,8 +260,7 @@ export class SessionHistoryManager {
       await fs.mkdir(this.dataDir, { recursive: true });
 
       const files = await fs.readdir(this.dataDir);
-      const sessionFiles = files
-        .filter((f) => f.startsWith('session-') && f.endsWith('.json'));
+      const sessionFiles = files.filter((f) => /^[a-zA-Z0-9-]+\.json$/.test(f));
 
       if (sessionFiles.length === 0) {
         return { ...emptyResult, no_op: true };
@@ -275,7 +278,8 @@ export class SessionHistoryManager {
         try {
           const data = await fs.readFile(path.join(this.dataDir, file), 'utf8');
           const session = JSON.parse(data) as Session;
-          const id = file.replace(/^session-/, '').replace(/\.json$/, '');
+          const id = file.replace(/\.json$/, '');
+          if (session.id !== id || !Number.isFinite(session.created_at)) continue;
           entries.push({ file, id, created_at: session.created_at });
         } catch {
           // Skip corrupt files
@@ -293,7 +297,7 @@ export class SessionHistoryManager {
         toDelete = [...entries];
       } else {
         // mode === 'by_policy' — filter by age
-        if (!options.older_than_days) {
+        if (options.older_than_days === undefined || !Number.isFinite(options.older_than_days) || options.older_than_days < 0) {
           return { ...emptyResult, scanned_count: entries.length, retained_count: entries.length, no_op: true };
         }
         const cutoffMs = Date.now() - (options.older_than_days * 24 * 60 * 60 * 1000);
@@ -356,7 +360,8 @@ export class SessionHistoryManager {
   async deleteSession(sessionId: string): Promise<boolean> {
     try {
       const sanitized = sanitizeSessionId(sessionId);
-      const sessionPath = path.join(this.dataDir, `session-${sanitized}.json`);
+      if (!sanitized) return false;
+      const sessionPath = path.join(this.dataDir, `${sanitized}.json`);
 
       await fs.unlink(sessionPath);
       log.debug('sessionHistory', `Deleted session ${sanitized}`);

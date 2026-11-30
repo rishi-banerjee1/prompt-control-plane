@@ -49,7 +49,8 @@ function countKeywordMatches(text: string, keywords: string[]): number {
   const lower = text.toLowerCase();
   let count = 0;
   for (const keyword of keywords) {
-    const re = new RegExp(`\\b${keyword}\\b`, 'gi');
+    const escaped = keyword.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const re = new RegExp(`\\b${escaped}\\b`, 'gi');
     const matches = lower.match(re);
     count += (matches ? matches.length : 0);
   }

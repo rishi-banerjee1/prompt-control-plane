@@ -77,7 +77,7 @@ describe('estimateToolTokens', () => {
   });
 
   it('differs from prompt token estimation', () => {
-    const text = 'hello world tool definition here';
+    const text = 'a b c d e f g h i j';
     const promptTokens = estimatePromptTokens(text);
     const toolTokens = estimateToolTokens(text);
     assert.notEqual(

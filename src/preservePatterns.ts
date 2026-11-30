@@ -98,19 +98,20 @@ function safeCompilePattern(pattern: string): RegExp {
  */
 export function markPreservedLines(
   lines: string[],
-  patterns?: string[]
+  patterns?: string[],
+  warnings: string[] = []
 ): Set<number> {
   const preserved = new Set<number>();
 
   // ─── Internal preserve patterns (always active) ──────────────────────────
   const internalPatterns = [
     // H1 idempotency: mark the dedup placeholder so it's never collapsed further
-    /^\s*\.\.\.\s*\(\d+\s+duplicate lines removed\)\s*$/,
+    /^\s*(?:\.\.\.|…)\s*\(\d+\s+duplicate lines removed\)\s*$/,
   ];
 
   // ─── Compile user patterns with error handling ──────────────────────────
   let compiledUserPatterns: RegExp[] = [];
-  let compileWarnings: string[] = [];
+  const compileWarnings = warnings;
 
   if (patterns && patterns.length > 0) {
     compiledUserPatterns = patterns

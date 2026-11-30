@@ -25,7 +25,7 @@ export const GENESIS_HASH = '000000000000000000000000000000000000000000000000000
 
 export class AuditLogger {
   private readonly dataDir: string;
-  private lastHash: string | null = null; // cached for chaining without re-reading
+  private appendTail: Promise<void> = Promise.resolve();
 
   constructor(dataDir?: string) {
     this.dataDir = dataDir || DEFAULT_DATA_DIR;
@@ -38,6 +38,12 @@ export class AuditLogger {
    * Chain: integrity_hash = SHA-256(prev_hash + JSON(entry_without_hash))
    */
   async append(entry: AuditEntry): Promise<void> {
+    const appendTask = this.appendTail.then(() => this.appendEntry(entry));
+    this.appendTail = appendTask.catch(() => undefined);
+    await appendTask;
+  }
+
+  private async appendEntry(entry: AuditEntry): Promise<void> {
     try {
       // Ensure directory exists
       await fs.mkdir(this.dataDir, { recursive: true });
@@ -54,25 +60,49 @@ export class AuditLogger {
         }
       }
 
-      // Get previous hash for chaining
-      const prevHash = await this.getLastHash();
-
-      // Compute integrity hash: SHA-256(prevHash + JSON(entry_without_hash))
-      const { integrity_hash: _, ...entryWithoutHash } = entry;
-      const hashInput = prevHash + JSON.stringify(entryWithoutHash);
-      const integrityHash = createHash('sha256').update(hashInput, 'utf8').digest('hex');
-
-      // Set the hash on the entry
-      const chainedEntry: AuditEntry = { ...entryWithoutHash, integrity_hash: integrityHash };
-
-      const line = JSON.stringify(chainedEntry) + '\n';
       const filePath = path.join(this.dataDir, AUDIT_FILENAME);
-      await fs.appendFile(filePath, line, 'utf8');
-
-      // Cache for next append
-      this.lastHash = integrityHash;
+      await this.withFileLock(async () => {
+        // Read the current tail while holding the inter-process lock.
+        const prevHash = await this.getLastHash();
+        const { integrity_hash: _, ...entryWithoutHash } = entry;
+        const integrityHash = createHash('sha256')
+          .update(prevHash + JSON.stringify(entryWithoutHash), 'utf8')
+          .digest('hex');
+        await fs.appendFile(filePath, JSON.stringify({ ...entryWithoutHash, integrity_hash: integrityHash }) + '\n', 'utf8');
+      });
     } catch {
       // No-throw invariant: silently drop on any error
+    }
+  }
+
+  private async withFileLock<T>(fn: () => Promise<T>): Promise<T> {
+    const lockPath = path.join(this.dataDir, `${AUDIT_FILENAME}.lock`);
+    const deadline = Date.now() + 10_000;
+    let handle: Awaited<ReturnType<typeof fs.open>> | undefined;
+    while (!handle) {
+      try {
+        handle = await fs.open(lockPath, 'wx', 0o600);
+      } catch (err) {
+        const code = (err as NodeJS.ErrnoException).code;
+        if (code !== 'EEXIST') throw err;
+        try {
+          const stat = await fs.stat(lockPath);
+          if (Date.now() - stat.mtimeMs > 30_000) {
+            await fs.unlink(lockPath).catch(() => undefined);
+            continue;
+          }
+        } catch {
+          continue;
+        }
+        if (Date.now() >= deadline) throw new Error('Timed out waiting for audit log lock');
+        await new Promise(resolve => setTimeout(resolve, 25));
+      }
+    }
+    try {
+      return await fn();
+    } finally {
+      await handle.close().catch(() => undefined);
+      await fs.unlink(lockPath).catch(() => undefined);
     }
   }
 
@@ -81,9 +111,6 @@ export class AuditLogger {
    * Returns GENESIS_HASH if no entries exist.
    */
   private async getLastHash(): Promise<string> {
-    // Use cached value if available
-    if (this.lastHash !== null) return this.lastHash;
-
     try {
       const filePath = path.join(this.dataDir, AUDIT_FILENAME);
       const content = await fs.readFile(filePath, 'utf8');
@@ -92,8 +119,9 @@ export class AuditLogger {
 
       const lastEntry = JSON.parse(lines[lines.length - 1]) as AuditEntry;
       return lastEntry.integrity_hash || GENESIS_HASH;
-    } catch {
-      return GENESIS_HASH;
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code === 'ENOENT') return GENESIS_HASH;
+      throw err;
     }
   }
 
@@ -117,7 +145,9 @@ export class AuditLogger {
    */
   async verifyChain(): Promise<{ valid: boolean; broken_at_index?: number; entry_count: number }> {
     try {
-      const entries = await this.readAll();
+      const content = await fs.readFile(path.join(this.dataDir, AUDIT_FILENAME), 'utf8');
+      const lines = content.split('\n').filter(Boolean);
+      const entries = lines.map((line) => JSON.parse(line) as AuditEntry);
       if (entries.length === 0) return { valid: true, entry_count: 0 };
 
       let prevHash = GENESIS_HASH;
@@ -126,8 +156,11 @@ export class AuditLogger {
         const entry = entries[i];
         const { integrity_hash, ...entryWithoutHash } = entry;
 
-        // If entry has no hash (pre-chain entries), skip verification
-        if (!integrity_hash) continue;
+        // Legacy unchained entries are accepted only before the chain begins.
+        if (!integrity_hash) {
+          if (i === 0) continue;
+          return { valid: false, broken_at_index: i, entry_count: entries.length };
+        }
 
         const expected = createHash('sha256')
           .update(prevHash + JSON.stringify(entryWithoutHash), 'utf8')
@@ -141,8 +174,9 @@ export class AuditLogger {
       }
 
       return { valid: true, entry_count: entries.length };
-    } catch {
-      return { valid: true, entry_count: 0 };
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code === 'ENOENT') return { valid: true, entry_count: 0 };
+      return { valid: false, broken_at_index: 0, entry_count: 0 };
     }
   }
 }

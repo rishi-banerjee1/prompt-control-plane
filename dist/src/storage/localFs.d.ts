@@ -6,15 +6,15 @@ export declare class LocalFsStorage implements StorageInterface {
     private readonly configFile;
     private readonly statsFile;
     private readonly licenseFile;
+    private readonly ephemeralSessions;
     constructor(dataDir?: string);
     private _ensureDataDir;
     private _isInsideDataDir;
     private _readJsonFile;
     private _safeWriteJson;
     /**
-     * Advisory file lock using lockfile (O_CREAT|O_EXCL — atomic creation).
-     * Fail-open: if the lock cannot be acquired after retries, logs a warning
-     * and executes `fn` anyway to avoid blocking the tool.
+     * File lock using O_CREAT|O_EXCL. Callers must not run a read-modify-write
+     * operation without it, because doing so can lose concurrent updates.
      */
     private _withLock;
     health(): Promise<'ok' | 'degraded'>;

@@ -47,23 +47,24 @@ runs:
     # Step 1: Run PCP and capture output
     - id: pcp-run
       run: |
-        VERSION="${{ inputs.version }}"
-        if [ -z "$VERSION" ]; then VERSION="${{ github.action_ref }}"; fi
-        # Strip leading 'v' (e.g. v5.4.0 → 5.4.0)
+        VERSION="${PCP_VERSION_INPUT}"
+        if [ -z "$VERSION" ]; then VERSION="$PCP_ACTION_REF"; fi
+        VERSION="${VERSION#refs/tags/}"
+        VERSION="${VERSION#refs/heads/}"
         VERSION="${VERSION#v}"
         # Build CLI args with proper quoting (bash array)
-        SUBCMD="${{ inputs.subcommand }}"
+        SUBCMD="${PCP_SUBCOMMAND_INPUT}"
         ARGS=()
         # Prepend subcommand if not the default 'check'
         if [ -n "$SUBCMD" ] && [ "$SUBCMD" != "check" ]; then
           ARGS+=("$SUBCMD")
         fi
-        ARGS+=(--file "${{ inputs.files }}" --json)
-        if [ -n "${{ inputs.threshold }}" ]; then
-          ARGS+=(--threshold "${{ inputs.threshold }}")
-        elif [ "${{ inputs.strictness }}" = "strict" ]; then
+        ARGS+=(--file "$PCP_FILES_INPUT" --json)
+        if [ -n "$PCP_THRESHOLD_INPUT" ]; then
+          ARGS+=(--threshold "$PCP_THRESHOLD_INPUT")
+        elif [ "$PCP_STRICTNESS_INPUT" = "strict" ]; then
           ARGS+=(--strict)
-        elif [ "${{ inputs.strictness }}" = "relaxed" ]; then
+        elif [ "$PCP_STRICTNESS_INPUT" = "relaxed" ]; then
           ARGS+=(--relaxed)
         fi
 
@@ -73,19 +74,24 @@ runs:
         # Helper: run pcp, capture output, write step summary
         run_pcp() {
           local PCP_BIN="$1"; shift
-          local PCP_OUTPUT
-          PCP_OUTPUT=$("$PCP_BIN" "$@" 2>&1) || local PCP_EXIT=$?
+          local PCP_OUTPUT PCP_STDERR_FILE
+          PCP_STDERR_FILE="$(mktemp)"
+          PCP_OUTPUT=$("$PCP_BIN" "$@" 2>"$PCP_STDERR_FILE") || local PCP_EXIT=$?
           PCP_EXIT=${PCP_EXIT:-0}
+          if [ -s "$PCP_STDERR_FILE" ]; then cat "$PCP_STDERR_FILE" >&2; fi
+          rm -f "$PCP_STDERR_FILE"
           echo "$PCP_OUTPUT"
 
           # Save JSON to file for the comment step
           echo "$PCP_OUTPUT" > "$PCP_JSON_FILE"
           echo "json_file=$PCP_JSON_FILE" >> "$GITHUB_OUTPUT"
           # Escape multiline JSON for output
+          local PCP_OUTPUT_DELIMITER
+          PCP_OUTPUT_DELIMITER="PCP_OUTPUT_$(node -e 'process.stdout.write(require("node:crypto").randomBytes(16).toString("hex"))')"
           {
-            echo 'json<<PCPEOF'
+            echo "json<<$PCP_OUTPUT_DELIMITER"
             echo "$PCP_OUTPUT"
-            echo 'PCPEOF'
+            echo "$PCP_OUTPUT_DELIMITER"
           } >> "$GITHUB_OUTPUT"
           echo "exit_code=$PCP_EXIT" >> "$GITHUB_OUTPUT"
 
@@ -128,15 +134,17 @@ runs:
           echo "::error::Could not resolve release version. Set the 'version' input explicitly (e.g., version: '5.0.0')."
           exit 2
         fi
-        # Accept only: major (5), or exact semver (5.0.0). Reject partial (5.0) and SHAs.
-        if ! echo "$VERSION" | grep -qE '^([0-9]+|[0-9]+\.[0-9]+\.[0-9]+)$'; then
-          echo "::error::Invalid version '${VERSION}'. Use a tag like @v5 or @v5.4.0, or set 'version' input (e.g., version: '5.0.0')."
+        # Accept release tags, the main branch, and immutable 40-character commit refs.
+        if ! echo "$VERSION" | grep -qE '^([0-9]+|[0-9]+\.[0-9]+\.[0-9]+|main|[0-9a-fA-F]{40})$'; then
+          echo "::error::Invalid version or ref '${VERSION}'. Use @v5, @v5.4.0, @main, a full commit SHA, or set the version input."
           exit 2
         fi
         # Install to deterministic path and use node_modules/.bin
         INSTALL_DIR="${RUNNER_TEMP:-/tmp}/pcp-$$"
         rm -rf "$INSTALL_DIR"
-        npm install --prefix "$INSTALL_DIR" "github:rishi-banerjee1/prompt-control-plane#v${VERSION}" --no-save 2>&1
+        PCP_GIT_REF="$VERSION"
+        if echo "$VERSION" | grep -qE '^[0-9]+(\.[0-9]+\.[0-9]+)?$'; then PCP_GIT_REF="v${VERSION}"; fi
+        npm install --prefix "$INSTALL_DIR" "github:rishi-banerjee1/prompt-control-plane#${PCP_GIT_REF}" --no-save 2>&1
         # Try pcp first (v5+), fall back to prompt-lint (v4)
         if [ -x "$INSTALL_DIR/node_modules/.bin/pcp" ]; then
           run_pcp "$INSTALL_DIR/node_modules/.bin/pcp" "${ARGS[@]}"
@@ -144,6 +152,13 @@ runs:
           run_pcp "$INSTALL_DIR/node_modules/.bin/prompt-lint" "${ARGS[@]}"
         fi
       shell: bash
+      env:
+        PCP_VERSION_INPUT: ${{ inputs.version }}
+        PCP_SUBCOMMAND_INPUT: ${{ inputs.subcommand }}
+        PCP_FILES_INPUT: ${{ inputs.files }}
+        PCP_THRESHOLD_INPUT: ${{ inputs.threshold }}
+        PCP_STRICTNESS_INPUT: ${{ inputs.strictness }}
+        PCP_ACTION_REF: ${{ github.action_ref }}
 
     # Step 2: Post PR comment (opt-in, runs even if step 1 fails)
     - if: always() && inputs.comment == 'true' && github.event_name == 'pull_request'

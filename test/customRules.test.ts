@@ -66,6 +66,23 @@ test('File I/O: Handle JSON parse error (return empty array, log error)', async 
   await fs.rm(tempDir, { recursive: true });
 });
 
+test('Runtime safety: catastrophic regex is terminated outside the main thread', async () => {
+  const manager = new CustomRulesManager();
+  const rule: CustomRule = {
+    id: 'redos_probe',
+    description: 'ReDoS timeout probe',
+    pattern: '^(a|aa)+$',
+    applies_to: 'all',
+    severity: 'BLOCKING',
+    risk_dimension: 'constraint',
+    risk_weight: 10,
+  };
+  const started = Date.now();
+  const result = await manager.evaluateRule(rule, `${'a'.repeat(30000)}!`, 'code_change');
+  assert.equal(result, null);
+  assert.ok(Date.now() - started < 2000, 'catastrophic regex must not stall the process');
+});
+
 // ─── Schema Validation Tests (4) ────────────────────────────────────────────
 
 test('Schema Validation: Reject rule with invalid ID (not snake_case)', () => {

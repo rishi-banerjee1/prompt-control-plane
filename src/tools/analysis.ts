@@ -187,7 +187,7 @@ export function registerAnalysisTools(
     'Estimate token count and cost across providers for any prompt text. No session needed.',
     {
       prompt_text: z.string().min(1).max(102400).describe('The prompt text to estimate cost for'),
-      target: z.enum(['claude', 'openai', 'google', 'perplexity', 'generic']).default('claude').describe('Target platform for model recommendations'),
+      target: z.enum(['claude', 'openai', 'google', 'perplexity', 'generic']).optional().describe('Target platform; defaults to configured default_target'),
     },
     async ({ prompt_text, target }) => {
       const ctx = await buildCtx(storage, rateLimiter);
@@ -195,7 +195,7 @@ export function registerAnalysisTools(
 
       try {
         prompt_text = hardenInput(prompt_text);
-        const outputTarget: OutputTarget = target || ctx.config.default_target;
+        const outputTarget: OutputTarget = target ?? ctx.config.default_target;
         const estimate = estimateCostForText(prompt_text, outputTarget);
 
         log.info(requestId, `estimate_cost: tokens=${estimate.input_tokens}`);
@@ -296,7 +296,7 @@ export function registerAnalysisTools(
         let decompositionHint: string | undefined;
         if (complexityResult.complexity === 'multi_step') {
           const stepCount = complexityResult.signals
-            .find(s => s.startsWith('multi_part='))
+            .find(s => s.startsWith('multi_part_count='))
             ?.split('=')[1];
           if (stepCount && parseInt(stepCount, 10) >= 3) {
             decompositionHint = `This looks like a multi-step task with ${stepCount} parts. Consider breaking into ${stepCount} sub-prompts for better results.`;
@@ -351,7 +351,7 @@ export function registerAnalysisTools(
       ]).optional().describe('Optimization profile'),
       budgetSensitivity: z.enum(['low', 'medium', 'high']).optional().describe('Budget sensitivity (default: from profile)'),
       latencySensitivity: z.enum(['low', 'medium', 'high']).optional().describe('Latency sensitivity (default: from profile)'),
-      target: z.enum(['claude', 'openai', 'google', 'perplexity', 'generic']).default('claude').describe('Output/provider target for provider preference'),
+      target: z.enum(['claude', 'openai', 'google', 'perplexity', 'generic']).optional().describe('Output/provider target; defaults to configured default_target'),
     },
     async ({ prompt, context, taskType, complexity, profile, budgetSensitivity, latencySensitivity, target }) => {
       const ctx = await buildCtx(storage, rateLimiter);
@@ -361,7 +361,7 @@ export function registerAnalysisTools(
         if (prompt) prompt = hardenInput(prompt);
         if (context) context = hardenInput(context);
 
-        const outputTarget: OutputTarget = target || ctx.config.default_target;
+        const outputTarget: OutputTarget = target ?? ctx.config.default_target;
 
         // Auto-classify if prompt provided and fields not explicitly given
         let resolvedTaskType = taskType;
@@ -392,8 +392,8 @@ export function registerAnalysisTools(
         const routingInput: ModelRoutingInput = {
           taskType: resolvedTaskType,
           complexity: resolvedComplexity,
-          budgetSensitivity: budgetSensitivity || 'medium',
-          latencySensitivity: latencySensitivity || 'medium',
+          budgetSensitivity,
+          latencySensitivity,
           contextTokens,
           riskScore: riskScoreResult.score,
           profile: profile as OptimizationProfile | undefined,

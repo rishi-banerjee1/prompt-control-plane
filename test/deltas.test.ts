@@ -269,6 +269,16 @@ describe('Deltas: Formatting', () => {
 
     assert.ok(formatted.includes('No optimizations'));
   });
+
+  it('does not divide by zero when formatting externally supplied deltas', () => {
+    const formatted = formatPreFlightDeltas({
+      original_tokens: 0,
+      estimated_total_savings: 1,
+      deltas: [{ optimization: 'compression', tokens_saved_estimate: 1, percentage_reduction: 100 }],
+      summary: 'Savings estimate',
+    });
+    assert.ok(!formatted.includes('Infinity'));
+  });
 });
 
 describe('Deltas: Edge Cases', () => {

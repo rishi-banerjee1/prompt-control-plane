@@ -1,5 +1,14 @@
 # Changelog
 
+## [5.4.4] - 2026-11-30
+
+- Fix all audited deterministic-analysis, configuration-lock, session-storage, multi-turn refinement, governance, and scoring defects.
+- Serialize audit appends, fail closed on malformed chains, and isolate catastrophic custom regex evaluation in a terminable worker.
+- Preserve code and user-marked content through compression; correct context accounting, model targeting, and zero-token delta formatting.
+- Repair CLI hooks, policy/config handling, and GitHub Action input handling, JSON output capture, delimiters, and ref resolution.
+- Add audit regression tests and CI gates for stateful regexes, unsafe Action interpolation, and stale committed build output.
+- Correct security and website release documentation to match the shipped behavior.
+
 ## [5.4.3] - 2026-11-24
 
 - Fix GitHub and curl installs on npm versions that do not expose development dependencies during Git dependency preparation.

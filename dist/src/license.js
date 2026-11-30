@@ -63,7 +63,8 @@ export function validateLicenseKey(key, publicKeyPem) {
     catch {
         return { valid: false, error: 'malformed_key' };
     }
-    if (!envelope || typeof envelope !== 'object' || !envelope.payload || !envelope.signature_hex) {
+    if (!envelope || typeof envelope !== 'object' || !envelope.payload ||
+        typeof envelope.signature_hex !== 'string' || !/^[0-9a-f]{128}$/i.test(envelope.signature_hex)) {
         return { valid: false, error: 'malformed_key' };
     }
     // 4. Validate payload structure

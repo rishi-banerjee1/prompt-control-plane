@@ -233,36 +233,36 @@ export function generateChecklist(compiledPrompt) {
         },
         {
             name: 'Goal',
-            present: /<goal>/.test(compiledPrompt) || /^## (Goal|Task)/m.test(compiledPrompt),
+            present: /<goal>/.test(compiledPrompt) || /^## (Goal|Task)/m.test(compiledPrompt) || /^Goal:\s*$/m.test(compiledPrompt),
         },
         {
             name: 'Definition of Done',
-            present: /<definition_of_done>/.test(compiledPrompt) || /^## (Definition of Done|Success Criteria)/m.test(compiledPrompt),
+            present: /<definition_of_done>/.test(compiledPrompt) || /^## (Definition of Done|Success Criteria)/m.test(compiledPrompt) || /^Definition of Done:\s*$/m.test(compiledPrompt),
         },
         {
             name: 'Constraints',
-            present: /<constraints>/.test(compiledPrompt) || /^## Constraints/m.test(compiledPrompt),
+            present: /<constraints>/.test(compiledPrompt) || /^## Constraints/m.test(compiledPrompt) || /^Constraints:\s*$/m.test(compiledPrompt),
         },
         {
             name: 'Workflow',
-            present: /<workflow>/.test(compiledPrompt) || /^## (Workflow|Steps)/m.test(compiledPrompt),
+            present: /<workflow>/.test(compiledPrompt) || /^## (Workflow|Steps)/m.test(compiledPrompt) || /^Workflow:\s*$/m.test(compiledPrompt),
         },
         {
             name: 'Output Format',
-            present: /<output_format>/.test(compiledPrompt) || /^## Output/m.test(compiledPrompt),
+            present: /<output_format>/.test(compiledPrompt) || /^## Output/m.test(compiledPrompt) || /^Output Format:/m.test(compiledPrompt),
         },
         {
             name: 'Uncertainty Policy',
-            present: /<uncertainty_policy>/.test(compiledPrompt) || /^## Uncertainty/m.test(compiledPrompt),
+            present: /<uncertainty_policy>/.test(compiledPrompt) || /^## Uncertainty/m.test(compiledPrompt) || /^Uncertainty Policy:/m.test(compiledPrompt),
         },
         {
             name: 'Audience',
-            present: /<audience>/.test(compiledPrompt) || /^## Audience/m.test(compiledPrompt),
+            present: /<audience>/.test(compiledPrompt) || /^## Audience/m.test(compiledPrompt) || /^Audience:/m.test(compiledPrompt),
             note: 'Optional — only present when audience was detected',
         },
         {
             name: 'Platform Guidelines',
-            present: /<platform_guidelines/.test(compiledPrompt) || /^## Platform/m.test(compiledPrompt),
+            present: /<platform_guidelines/.test(compiledPrompt) || /^## Platform/m.test(compiledPrompt) || /^Platform Guidelines/m.test(compiledPrompt),
             note: 'Optional — only present when platform was detected',
         },
     ];

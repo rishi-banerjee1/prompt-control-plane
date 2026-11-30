@@ -98,4 +98,20 @@ describe('compressContext', () => {
     const result = compressContext(ctx, 'test');
     assert.ok(result.originalTokens >= result.compressedTokens);
   });
+
+  it('preserves code-zone imports and comments during legacy compression', () => {
+    const comment = '/* ' + 'keep this block exactly '.repeat(12) + ' */';
+    const ctx = ['```ts', 'import a from "a";', 'import b from "b";', 'import c from "c";', 'import d from "d";', 'import e from "e";', 'import f from "f";', comment, '```'].join('\n');
+    const result = compressContext(ctx, 'review the example');
+    assert.ok(result.compressed.includes('import f from "f";'));
+    assert.ok(result.compressed.includes(comment));
+  });
+
+  it('keeps stub collapse disabled unless explicitly enabled', () => {
+    const ctx = '{ /* placeholder */ }';
+    const standard = compressContext(ctx, { mode: 'standard' });
+    const enabled = compressContext(ctx, { mode: 'standard', enableStubCollapse: true });
+    assert.ok(standard.compressed.includes('{ /* placeholder */ }'));
+    assert.ok(enabled.compressed.includes('{ /* stub */ }'));
+  });
 });

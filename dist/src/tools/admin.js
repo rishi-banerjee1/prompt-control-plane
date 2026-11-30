@@ -34,6 +34,13 @@ export function registerAdminTools(server, storage, rateLimiter, engineVersion) 
             const { createHash } = await import('node:crypto');
             // ─── Lock/Unlock handling ────────────────────────────────────────
             if (params.lock) {
+                if (ctx.config.locked_config) {
+                    return errorResponse({
+                        request_id: requestId,
+                        error: 'config_locked',
+                        message: 'Config is already locked. Unlock it with the existing lock_secret before changing the lock.',
+                    });
+                }
                 if (!params.lock_secret) {
                     return errorResponse({
                         request_id: requestId,
@@ -203,10 +210,12 @@ export function registerAdminTools(server, storage, rateLimiter, engineVersion) 
                     details: { changes: appliedChanges.join('; ') },
                 });
             }
+            // Never return the stored credential verifier to MCP callers.
+            const { lock_secret_hash: _lockSecretHash, ...publicConfig } = config;
             log.info(requestId, `configure_optimizer: ${appliedChanges.join(', ')}`);
             return jsonResponse({
                 request_id: requestId,
-                config,
+                config: publicConfig,
                 applied_changes: appliedChanges,
             });
         }

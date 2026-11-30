@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import { LocalFsStorage } from '../src/storage/localFs.js';
+import { SessionHistoryManager } from '../src/sessionHistory.js';
 import type { Session, OptimizerConfig } from '../src/types.js';
 
 // Use a temp directory for each test to isolate state
@@ -89,6 +90,14 @@ describe('LocalFsStorage', () => {
     // Verify persistence
     const reloaded = await storage.getUsage();
     assert.equal(reloaded.total_optimizations, 1);
+  });
+
+  it('session manager lists sessions saved by LocalFsStorage', async () => {
+    const session = makeSession({ id: 'roundtrip-1' });
+    await storage.saveSession(session);
+    const history = new SessionHistoryManager(path.join(testDir, 'sessions'));
+    const listed = await history.listSessions();
+    assert.ok(listed.sessions.some(item => item.session_id === session.id));
   });
 
   it('setConfig merges with defaults', async () => {

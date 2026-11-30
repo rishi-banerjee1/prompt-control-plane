@@ -55,6 +55,31 @@ const SPECIFICS_PATTERNS = [
     /\b(slack|email|blog|linkedin|twitter|report|post|article|doc)\b/i,
     /\b(the|this|our|my)\s+\w+\s+(function|module|service|page|feature|bug|issue|api|component|system|pipeline|process|database|report|dashboard)\b/i,
 ];
+const INLINE_RULE_PATTERNS = {
+    hallucination_risk: [
+        /\b(exact|specific|precise)\s+(number|statistic|figure|date|quote|citation|data\s*point)/i,
+        /\b(give\s+me\s+the\s+(exact|real|actual)|cite\s+(the|a)\s+source|what\s+is\s+the\s+exact)\b/i,
+        /\b(list\s+all\s+(the\s+)?(facts|statistics|data\s*points)\s+(about|for|on))\b/i,
+        /\b(based\s+on|according\s+to|from\s+(the|this)|given\s+(the|this)|using\s+(the|this)|reference|context|source|document)\b/i,
+    ],
+    agent_underspec: [
+        /\b(autonomous(ly)?|agent|auto[\s-]?(run|execute|deploy)|run\s+without\s+(me|supervision|oversight)|unattended|hands[\s-]?off)\b/i,
+        /\b(limit|budget|max|cap|stop\s+after|timeout|abort|fallback|rollback|don['']?t|do\s+not|never|only)\b/i,
+    ],
+    conflicting_constraints: [
+        /\b(only|exclusively|solely)\s+(modify|change|update|touch|edit)\b/i,
+        /\b(also|and\s+also|plus|additionally)\s+(modify|change|update|touch|edit|refactor)\b/i,
+        /\b(must\s+not|don['']?t|do\s+not|never)\s+(\w+)/gi,
+        /\b(must|always|ensure)\s+(\w+)/gi,
+        /^(must\s+not|don['']?t|do\s+not|never)\s+/i,
+        /^(must|always|ensure)\s+/i,
+    ],
+    token_budget_mismatch: [
+        /\b(haiku|luna|gpt[\s-]?4o[\s-]?mini|flash(?:[\s-]?lite)?|nano|small\s+model|fast\s+model|cheap\s+model)\b/i,
+        /\b(comprehensive|exhaustive|detailed\s+analysis|full\s+(report|audit|review)|in[\s-]?depth|thorough|complete\s+(list|overview|breakdown))\b/i,
+        /\b(entire\s+(codebase|repo|project|file)|all\s+(files|modules|endpoints)|every\s+(file|function|class))\b/i,
+    ],
+};
 function NOT_TRIGGERED(ruleName) {
     return { rule_name: ruleName, severity: 'blocking', triggered: false, message: '' };
 }
@@ -287,10 +312,9 @@ const rules = [
         check(prompt) {
             // Detects prompts requesting ungrounded factual claims (stats, dates, quotes)
             // without providing source context
-            const requestsFactual = /\b(exact|specific|precise)\s+(number|statistic|figure|date|quote|citation|data\s*point)/i.test(prompt)
-                || /\b(give\s+me\s+the\s+(exact|real|actual)|cite\s+(the|a)\s+source|what\s+is\s+the\s+exact)\b/i.test(prompt)
-                || /\b(list\s+all\s+(the\s+)?(facts|statistics|data\s*points)\s+(about|for|on))\b/i.test(prompt);
-            const hasGrounding = /\b(based\s+on|according\s+to|from\s+(the|this)|given\s+(the|this)|using\s+(the|this)|reference|context|source|document)\b/i.test(prompt);
+            const [specificFact, factualCitation, listFacts, grounding] = INLINE_RULE_PATTERNS.hallucination_risk;
+            const requestsFactual = specificFact.test(prompt) || factualCitation.test(prompt) || listFacts.test(prompt);
+            const hasGrounding = grounding.test(prompt);
             const triggered = requestsFactual && !hasGrounding;
             return {
                 rule_name: 'hallucination_risk',
@@ -314,8 +338,9 @@ const rules = [
         // ⚠ If you change regexes below, update inlineFingerprints in calculateBuiltInRuleSetHash().
         check(prompt) {
             // Detects prompts that request autonomous agent behavior without constraints
-            const requestsAgent = /\b(autonomous(ly)?|agent|auto[\s-]?(run|execute|deploy)|run\s+without\s+(me|supervision|oversight)|unattended|hands[\s-]?off)\b/i.test(prompt);
-            const hasConstraints = /\b(limit|budget|max|cap|stop\s+after|timeout|abort|fallback|rollback|don['']?t|do\s+not|never|only)\b/i.test(prompt);
+            const [agentRequest, agentConstraints] = INLINE_RULE_PATTERNS.agent_underspec;
+            const requestsAgent = agentRequest.test(prompt);
+            const hasConstraints = agentConstraints.test(prompt);
             const triggered = requestsAgent && !hasConstraints;
             return {
                 rule_name: 'agent_underspec',
@@ -338,16 +363,17 @@ const rules = [
         // ⚠ If you change regexes below, update inlineFingerprints in calculateBuiltInRuleSetHash().
         check(prompt) {
             // Detects contradictory constraint patterns
-            const hasOnlyX = /\b(only|exclusively|solely)\s+(modify|change|update|touch|edit)\b/i.test(prompt);
-            const hasAlsoY = /\b(also|and\s+also|plus|additionally)\s+(modify|change|update|touch|edit|refactor)\b/i.test(prompt);
-            const hasMustNot = prompt.match(/\b(must\s+not|don['']?t|do\s+not|never)\s+(\w+)/gi) || [];
-            const hasMust = prompt.match(/\b(must|always|ensure)\s+(\w+)/gi) || [];
+            const [onlyX, alsoY, mustNotPattern, mustPattern, mustNotPrefix, mustPrefix] = INLINE_RULE_PATTERNS.conflicting_constraints;
+            const hasOnlyX = onlyX.test(prompt);
+            const hasAlsoY = alsoY.test(prompt);
+            const hasMustNot = prompt.match(mustNotPattern) || [];
+            const hasMust = prompt.match(mustPattern) || [];
             // Check for direct contradictions in must/must-not pairs
             let hasContradiction = false;
             for (const mustNot of hasMustNot) {
-                const verb = mustNot.replace(/^(must\s+not|don['']?t|do\s+not|never)\s+/i, '').toLowerCase();
+                const verb = mustNot.replace(mustNotPrefix, '').toLowerCase();
                 for (const must of hasMust) {
-                    const mustVerb = must.replace(/^(must|always|ensure)\s+/i, '').toLowerCase();
+                    const mustVerb = must.replace(mustPrefix, '').toLowerCase();
                     if (verb === mustVerb) {
                         hasContradiction = true;
                         break;
@@ -375,9 +401,10 @@ const rules = [
         // ⚠ If you change regexes below, update inlineFingerprints in calculateBuiltInRuleSetHash().
         check(prompt) {
             // Detects prompts requesting large output with a small/fast model mention
-            const mentionsSmallModel = /\b(haiku|luna|gpt[\s-]?4o[\s-]?mini|flash(?:[\s-]?lite)?|nano|small\s+model|fast\s+model|cheap\s+model)\b/i.test(prompt);
-            const requestsLargeOutput = /\b(comprehensive|exhaustive|detailed\s+analysis|full\s+(report|audit|review)|in[\s-]?depth|thorough|complete\s+(list|overview|breakdown))\b/i.test(prompt);
-            const mentionsLargeContext = /\b(entire\s+(codebase|repo|project|file)|all\s+(files|modules|endpoints)|every\s+(file|function|class))\b/i.test(prompt);
+            const [smallModel, largeOutput, largeContext] = INLINE_RULE_PATTERNS.token_budget_mismatch;
+            const mentionsSmallModel = smallModel.test(prompt);
+            const requestsLargeOutput = largeOutput.test(prompt);
+            const mentionsLargeContext = largeContext.test(prompt);
             const triggered = mentionsSmallModel && (requestsLargeOutput || mentionsLargeContext);
             return {
                 rule_name: 'token_budget_mismatch',
@@ -482,7 +509,11 @@ export function calculateBuiltInRuleSetHash() {
         'conflicting_constraints:only|exclusively|solely,also|additionally,must\\s+not|never,must|always|ensure',
         'token_budget_mismatch:haiku|luna|gpt.*mini|flash|nano,comprehensive|exhaustive|detailed\\s+analysis,entire|all|every',
     ].join('\n');
-    const hashInput = `${ruleMetadata}\n---\n${sharedPatterns}\n---\n${inlineFingerprints}`;
+    const inlineRegexSources = Object.entries(INLINE_RULE_PATTERNS)
+        .sort(([a], [b]) => a.localeCompare(b))
+        .map(([name, patterns]) => name + ':' + patterns.map(pattern => pattern.toString()).join(','))
+        .join('\n');
+    const hashInput = `${ruleMetadata}\n---\n${sharedPatterns}\n---\n${inlineFingerprints}\n---\n${inlineRegexSources}`;
     return createHash('sha256').update(hashInput, 'utf8').digest('hex');
 }
 /** Explicit risk weights for each rule. Dimension + base + blocking multiplier.
@@ -498,6 +529,10 @@ export const RISK_WEIGHTS = {
     generic_vague_ask: { dimension: 'underspec', base: 15, blockingMultiplier: 1.5 },
     missing_audience: { dimension: 'underspec', base: 3, blockingMultiplier: 1.0 },
     no_clear_ask: { dimension: 'underspec', base: 8, blockingMultiplier: 1.0 },
+    hallucination_risk: { dimension: 'hallucination', base: 15, blockingMultiplier: 1.5 },
+    agent_underspec: { dimension: 'scope', base: 15, blockingMultiplier: 1.5 },
+    conflicting_constraints: { dimension: 'constraint', base: 15, blockingMultiplier: 1.5 },
+    token_budget_mismatch: { dimension: 'constraint', base: 10, blockingMultiplier: 1.0 },
 };
 /** Derive RiskLevel from numeric score (G14: score drives routing, level is display-only). */
 export function deriveRiskLevel(score) {

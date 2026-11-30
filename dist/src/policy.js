@@ -26,7 +26,6 @@ export function evaluatePolicyViolations(ruleResults, config) {
                 rule_id: result.rule_name,
                 description: result.message,
                 severity: result.severity,
-                risk_dimension: result.risk_elevation || undefined,
             });
         }
     }

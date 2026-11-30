@@ -10,7 +10,7 @@ import { randomUUID } from 'node:crypto';
 import {
   analyzePrompt, detectTaskType, scorePrompt, runRules,
   classifyComplexity, compressContext, estimateCost, estimateTokens,
-  routeModel, computeRiskScore, optimize,
+  routeModel, computeRiskScore, computeRiskScoreWithCustomRules, optimize,
   evaluatePolicyViolations, checkRiskThreshold,
 } from './api.js';
 import type { OutputTarget, OptimizerConfig } from './types.js';
@@ -235,7 +235,7 @@ function parseSubcommandArgs(argv: string[]): SubcommandArgs {
     json: false,
     quiet: false,
     pretty: false,
-    target: 'claude' as OutputTarget,
+    target: (loadConfig().default_target || 'claude') as OutputTarget,
     context: null,
     contextFile: null,
     fileArg: null,
@@ -333,16 +333,23 @@ function parseSubcommandArgs(argv: string[]): SubcommandArgs {
 // ─── Policy Enforcement Check ───────────────────────────────────────────────
 
 /** Check policy gates and exit 3 if blocked. Returns violation details for JSON output. */
-function checkPolicyGates(
+async function checkPolicyGates(
   prompt: string,
   context: string | undefined,
   args: SubcommandArgs,
-): void {
+): Promise<void> {
   const policyMode = getPolicyMode();
   if (policyMode !== 'enforce') return;
 
   const taskType = detectTaskType(prompt);
   const ruleResults = runRules(prompt, context, taskType);
+  const { riskScore, customRuleMatches } = await computeRiskScoreWithCustomRules(ruleResults, prompt, taskType);
+  ruleResults.push(...customRuleMatches.map(match => ({
+    rule_name: match.rule_id,
+    severity: match.severity === 'BLOCKING' ? 'blocking' as const : 'non_blocking' as const,
+    triggered: match.matched,
+    message: match.description,
+  })));
   const violations = evaluatePolicyViolations(ruleResults, { policy_mode: 'enforce' });
 
   if (violations.length > 0) {
@@ -365,7 +372,6 @@ function checkPolicyGates(
   }
 
   // Risk threshold check
-  const riskScore = computeRiskScore(ruleResults);
   const strictness = getStrictness();
   const riskCheck = checkRiskThreshold(riskScore.score, strictness);
 
@@ -391,7 +397,7 @@ async function handleOptimize(args: SubcommandArgs): Promise<void> {
   const context = resolveContext(args);
 
   // Policy gate
-  checkPolicyGates(prompt, context, args);
+  await checkPolicyGates(prompt, context, args);
 
   const result = optimize(prompt, context, args.target);
 
@@ -457,7 +463,7 @@ async function handleRoute(args: SubcommandArgs): Promise<void> {
   const context = resolveContext(args);
 
   // Policy gate (risk threshold)
-  checkPolicyGates(prompt, context, args);
+  await checkPolicyGates(prompt, context, args);
 
   const taskType = detectTaskType(prompt);
   const complexity = classifyComplexity(prompt);
@@ -586,7 +592,7 @@ async function handlePreflight(args: SubcommandArgs): Promise<void> {
   const context = resolveContext(args);
 
   // Policy gate
-  checkPolicyGates(prompt, context, args);
+  await checkPolicyGates(prompt, context, args);
 
   const taskType = detectTaskType(prompt);
   const complexity = classifyComplexity(prompt);
@@ -853,7 +859,11 @@ async function handleCheck(args: SubcommandArgs): Promise<void> {
     fatal('--strict and --relaxed are mutually exclusive', args.json);
   }
 
-  let threshold: number = THRESHOLDS.standard;
+  const config = loadConfig();
+  const configuredStrictness = THRESHOLDS[config.strictness as keyof typeof THRESHOLDS] ?? THRESHOLDS.standard;
+  let threshold: number = config.threshold === THRESHOLDS.standard && configuredStrictness !== THRESHOLDS.standard
+    ? configuredStrictness
+    : (config.threshold ?? configuredStrictness);
   if (args.threshold !== null) {
     threshold = args.threshold;
   } else if (args.strict) {
@@ -895,6 +905,7 @@ async function handleCheck(args: SubcommandArgs): Promise<void> {
 
   const results: LintResult[] = [];
   for (const { source, text } of prompts) {
+    await checkPolicyGates(text, resolveContext(args), args);
     results.push(await lintPrompt(text, source, threshold));
   }
 
@@ -976,15 +987,17 @@ function generateHookScript(threshold: number): string {
     '    const prompt = data.prompt || "";',
     '    if (prompt.length < 20) process.exit(0);',
     '',
-    '    const result = execFileSync("pcp", ["check", "--json", prompt], {',
+    '    const result = execFileSync("pcp", ["check", "--json", "--warn-only", "--threshold", "' + threshold + '", prompt], {',
     '      encoding: "utf-8", timeout: 10000, stdio: ["pipe", "pipe", "pipe"],',
     '    });',
     '    const parsed = JSON.parse(result);',
-    '    const score = parsed.score || 0;',
-    '    const pass = parsed.pass !== false;',
+    '    const check = parsed.results && parsed.results[0];',
+    '    if (!check) process.exit(0);',
+    '    const score = check.score || 0;',
+    '    const pass = check.pass !== false;',
     '',
     '    if (!pass || score < ' + threshold + ') {',
-    '      const issues = (parsed.issues || []).slice(0, 2).map(i => i.message).join("; ");',
+    '      const issues = (check.issues || []).slice(0, 2).map(i => i.message).join("; ");',
     '      const msg = "PCP Quality Gate: " + score + "/100. " + issues;',
     '      process.stdout.write(JSON.stringify({',
     '        hookSpecificOutput: {',
@@ -1082,9 +1095,9 @@ async function handleHookCommand(rawArgs: string[]): Promise<void> {
       try {
         settings = JSON.parse(readFileSync(settingsPath, 'utf-8'));
       } catch (err: unknown) {
-        // File doesn't exist or is invalid JSON — start fresh
+        // Preserve existing settings when the JSON is corrupt. Ask the user to repair it first.
         if (err && typeof err === 'object' && 'code' in err && (err as {code: string}).code !== 'ENOENT') {
-          // JSON parse error on existing file — still start fresh but that's expected
+          throw new Error(`Refusing to overwrite invalid settings file: ${settingsPath}`);
         }
       }
 
@@ -1156,7 +1169,7 @@ async function handleHookCommand(rawArgs: string[]): Promise<void> {
           scope: isGlobal ? 'global' : 'project',
         }), fmtArgs);
       } else if (!isQuiet) {
-        process.stdout.write(removed ? 'PCP hook removed.\\n' : 'PCP hook was not installed.\\n');
+        process.stdout.write(removed ? 'PCP hook removed.\n' : 'PCP hook was not installed.\n');
       }
       process.exit(0);
     }

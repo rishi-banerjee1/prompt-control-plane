@@ -105,13 +105,12 @@ test('reproducibility', async (t) => {
     assert.ok(hash !== '0'.repeat(64), 'Hash should not be all zeros');
   });
 
-  await t.test('7. RISK_WEIGHTS covers 10 of 14 rules (4 use elevation)', () => {
+  await t.test('7. RISK_WEIGHTS covers every built-in rule', () => {
     const weightedRuleCount = Object.keys(RISK_WEIGHTS).length;
-    assert.equal(weightedRuleCount, 10, 'RISK_WEIGHTS should have 10 entries');
-    // 14 total - 10 weighted = 4 elevation-only rules
+    assert.equal(weightedRuleCount, 14, 'RISK_WEIGHTS should have 14 entries');
     const match = RULES_VERSION.match(/-(\d+)r$/);
     const totalRules = parseInt(match![1], 10);
-    assert.equal(totalRules - weightedRuleCount, 4, '4 rules should use elevation');
+    assert.equal(totalRules, weightedRuleCount, 'every built-in rule should contribute a weighted score');
   });
 
   // ── Risk score in export ───────────────────────────────────────────────────

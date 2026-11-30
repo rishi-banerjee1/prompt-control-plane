@@ -4,12 +4,15 @@ import * as fs from 'node:fs/promises';
 import { constants as fsConstants } from 'node:fs';
 import * as path from 'node:path';
 import { createHash, randomBytes } from 'node:crypto';
+import { Worker } from 'node:worker_threads';
 import { platform, homedir } from 'node:os';
 import { log } from './logger.js';
 // ─── Constants ─────────────────────────────────────────────────────────────
-const DEFAULT_DATA_DIR = path.join(homedir(), '.prompt-control-plane');
+const DEFAULT_DATA_DIR = process.env.PCP_DATA_DIR
+    ? path.resolve(process.env.PCP_DATA_DIR)
+    : path.join(homedir(), '.prompt-control-plane');
 const MAX_RULES = 25;
-const MAX_PATTERN_LENGTH = 500;
+const MAX_PATTERN_LENGTH = 200;
 const MAX_DESCRIPTION_LENGTH = 200;
 const MAX_ID_LENGTH = 64;
 const ID_REGEX = /^[a-z][a-z0-9_]{0,63}$/;
@@ -54,23 +57,29 @@ function isSafeRegex(pattern) {
  * Execute a regex test with a time limit to prevent ReDoS at runtime.
  * Falls back to false (no match) on timeout.
  */
-function safeRegexTest(regex, input, timeoutMs = 100) {
-    const start = performance.now();
-    // For short inputs, just run directly (safe enough)
-    if (input.length < 1000) {
-        return regex.test(input);
-    }
-    // For longer inputs, test in chunks to detect stalls
-    // This is a heuristic — proper sandboxing would use worker_threads
-    try {
-        return regex.test(input);
-    }
-    finally {
-        const elapsed = performance.now() - start;
-        if (elapsed > timeoutMs) {
-            log.warn('customRules', `Regex took ${Math.round(elapsed)}ms — potential ReDoS: ${regex.source.slice(0, 50)}`);
-        }
-    }
+function safeRegexTest(pattern, input, timeoutMs = 100) {
+    return new Promise((resolve) => {
+        const worker = new Worker(new URL('./customRegexWorker.js', import.meta.url), {
+            workerData: { pattern, input },
+        });
+        let settled = false;
+        const finish = (matched) => {
+            if (settled)
+                return;
+            settled = true;
+            clearTimeout(timer);
+            void worker.terminate();
+            resolve(matched);
+        };
+        const timer = setTimeout(() => {
+            log.warn('customRules', `Regex exceeded ${timeoutMs}ms and was terminated: ${pattern.slice(0, 50)}`);
+            finish(false);
+        }, timeoutMs);
+        worker.once('message', (matched) => finish(matched === true));
+        worker.once('error', () => finish(false));
+        worker.once('exit', (code) => { if (code !== 0)
+            finish(false); });
+    });
 }
 // ─── Custom Rules Manager ──────────────────────────────────────────────────
 export class CustomRulesManager {
@@ -237,7 +246,7 @@ export class CustomRulesManager {
                 };
             }
             // Check if pattern matches (with ReDoS-safe execution)
-            const patternMatches = safeRegexTest(patternRegex, prompt);
+            const patternMatches = await safeRegexTest(patternRegex.source, prompt);
             if (!patternMatches) {
                 return null; // Pattern didn't match, rule doesn't apply
             }
@@ -257,7 +266,7 @@ export class CustomRulesManager {
                     };
                 }
                 // Negative pattern match means rule does NOT apply (with ReDoS-safe execution)
-                if (safeRegexTest(negRegex, prompt)) {
+                if (await safeRegexTest(negRegex.source, prompt)) {
                     return null;
                 }
             }
@@ -310,7 +319,11 @@ export class CustomRulesManager {
         }
         // 2. Validate every rule — reject batch if any invalid
         const errors = [];
+        const ids = new Set();
         for (const rule of rules) {
+            if (ids.has(rule.id))
+                errors.push(`${rule.id}: duplicate rule ID`);
+            ids.add(rule.id);
             const result = this.validateRule(rule);
             if (!result.valid) {
                 errors.push(`${rule.id || '(no id)'}: ${result.errors.join(', ')}`);

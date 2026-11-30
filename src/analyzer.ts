@@ -207,9 +207,10 @@ export function detectTaskType(prompt: string): TaskType {
 
 // ─── Input Detection ──────────────────────────────────────────────────────────
 
-const FILE_EXTENSIONS = /\b([\w\-./]+\.(ts|js|tsx|jsx|py|go|rs|java|rb|css|html|json|yaml|yml|md|sql|sh|toml|cfg|env|lock))\b/g;
+const FILE_EXTENSION_PATTERN = /\b([\w\-./]+\.(ts|js|tsx|jsx|py|go|rs|java|rb|css|html|json|yaml|yml|md|sql|sh|toml|cfg|env|lock))\b/;
+const FILE_EXTENSIONS = new RegExp(FILE_EXTENSION_PATTERN.source, 'g');
 const URL_PATTERN = /https?:\/\/[^\s<>"{}|\\^`\[\]]+/g;
-const CODE_BLOCKS = /```[\s\S]*?```/g;
+const CODE_BLOCKS = /```[\s\S]*?```/;
 
 function detectInputs(prompt: string): string[] {
   const inputs: string[] = [];
@@ -500,7 +501,7 @@ export function classifyComplexity(
 
   signals.push(`prompt_length=${promptLength}`);
 
-  const hasCodeRefs = FILE_EXTENSIONS.test(prompt) || COMPLEXITY_CODE_REFS.some(p => p.test(prompt));
+  const hasCodeRefs = FILE_EXTENSION_PATTERN.test(prompt) || COMPLEXITY_CODE_REFS.some(p => p.test(prompt));
   signals.push(`code_refs=${hasCodeRefs}`);
 
   const hasQuestionPattern = QUESTION_PATTERNS.some(p => p.test(prompt));

@@ -18,7 +18,7 @@ export function registerCoreTools(server, storage, rateLimiter, engineVersion) {
     server.tool('optimize_prompt', 'Analyze a raw prompt, detect ambiguities, compile an optimized version, score quality, and estimate cost across providers. Returns a PreviewPack for review.', {
         raw_prompt: z.string().min(1).max(102400).describe('The raw user prompt to optimize'),
         context: z.string().max(102400).optional().describe('Optional context: repo info, file contents, preferences'),
-        target: z.enum(['claude', 'openai', 'google', 'perplexity', 'generic']).default('claude').describe('Output/provider target: claude (XML), openai (system/user), google/perplexity/generic (markdown)'),
+        target: z.enum(['claude', 'openai', 'google', 'perplexity', 'generic']).optional().describe('Output/provider target; defaults to configured default_target'),
     }, async ({ raw_prompt, context, target }) => {
         const ctx = await buildCtx(storage, rateLimiter);
         const { requestId } = ctx;
@@ -52,8 +52,9 @@ export function registerCoreTools(server, storage, rateLimiter, engineVersion) {
             }
             // Policy enforcement gate (v3.3.0) — Enterprise only (v4.0.0)
             if (ctx.config.policy_mode === 'enforce') {
-                const { evaluatePolicyViolations } = await import('../policy.js');
-                const policyRuleResults = runRules(raw_prompt, context);
+                const { evaluatePolicyViolations, checkRiskThreshold } = await import('../policy.js');
+                const taskType = detectTaskType(raw_prompt);
+                const policyRuleResults = runRules(raw_prompt, context, taskType);
                 const violations = evaluatePolicyViolations(policyRuleResults, ctx.config);
                 if (violations.length > 0) {
                     // Audit blocked attempt
@@ -77,13 +78,38 @@ export function registerCoreTools(server, storage, rateLimiter, engineVersion) {
                         violations,
                     });
                 }
+                const { riskScore } = await computeRiskScoreWithCustomRules(policyRuleResults, raw_prompt, taskType);
+                const riskCheck = checkRiskThreshold(riskScore.score, ctx.config.strictness);
+                if (riskCheck.exceeded) {
+                    if (ctx.config.audit_log) {
+                        const { auditLogger } = await import('../auditLog.js');
+                        await auditLogger.append({
+                            timestamp: new Date().toISOString(),
+                            event: 'optimize',
+                            request_id: requestId,
+                            risk_score: riskCheck.score,
+                            policy_mode: 'enforce',
+                            outcome: 'blocked',
+                            details: { reason: 'risk_threshold_exceeded', threshold: riskCheck.threshold },
+                        });
+                    }
+                    return errorResponse({
+                        request_id: requestId,
+                        error: 'risk_threshold_exceeded',
+                        code: 'risk_threshold_exceeded',
+                        message: `Policy enforcement blocked optimization: risk score ${riskCheck.score} reached threshold ${riskCheck.threshold}.`,
+                        policy_mode: 'enforce',
+                        risk_score: riskCheck.score,
+                        threshold: riskCheck.threshold,
+                    });
+                }
             }
             // Pipeline
             const intentSpec = analyzePrompt(raw_prompt, context);
             const qualityBefore = scorePrompt(intentSpec, context);
             const { prompt: compiledPrompt, changes } = compilePrompt(intentSpec, context, outputTarget);
             const checklist = generateChecklist(compiledPrompt);
-            const costEstimate = estimateCost(compiledPrompt + (context || ''), intentSpec.task_type, intentSpec.risk_level, outputTarget);
+            const costEstimate = estimateCost(compiledPrompt, intentSpec.task_type, intentSpec.risk_level, outputTarget);
             // Create session
             const session = await createSession(storage, {
                 raw_prompt,
@@ -215,8 +241,8 @@ export function registerCoreTools(server, storage, rateLimiter, engineVersion) {
             }
             // Build enriched prompt
             let enrichedPrompt = session.raw_prompt;
-            if (answers && Object.keys(answers).length > 0) {
-                const answerText = Object.entries(answers)
+            if (Object.keys(session.answers).length > 0) {
+                const answerText = Object.entries(session.answers)
                     .map(([qId, answer]) => {
                     const question = session.intent_spec.blocking_questions.find(q => q.id === qId);
                     return question ? `${question.question} → ${hardenInput(answer)}` : `${qId}: ${hardenInput(answer)}`;
@@ -224,8 +250,9 @@ export function registerCoreTools(server, storage, rateLimiter, engineVersion) {
                     .join('\n');
                 enrichedPrompt += `\n\nAdditional context from user:\n${answerText}`;
             }
-            if (edits) {
-                enrichedPrompt += `\n\n${hardenInput(edits)}`;
+            const refinementEdits = edits ? [...(session.refinement_edits || []), hardenInput(edits)] : (session.refinement_edits || []);
+            if (refinementEdits.length > 0) {
+                enrichedPrompt += `\n\nManual refinements:\n${refinementEdits.join('\n')}`;
             }
             const outputTarget = target || session.target;
             // Re-analyze
@@ -234,7 +261,7 @@ export function registerCoreTools(server, storage, rateLimiter, engineVersion) {
             const qualityBefore = scorePrompt(intentSpec, session.context);
             const { prompt: compiledPrompt, changes } = compilePrompt(intentSpec, session.context, outputTarget);
             const checklist = generateChecklist(compiledPrompt);
-            const costEstimate = estimateCost(compiledPrompt + (session.context || ''), intentSpec.task_type, intentSpec.risk_level, outputTarget);
+            const costEstimate = estimateCost(compiledPrompt, intentSpec.task_type, intentSpec.risk_level, outputTarget);
             const state = intentSpec.blocking_questions.length > 0 ? 'ANALYZING' : 'COMPILED';
             await updateSession(storage, session_id, {
                 intent_spec: intentSpec,
@@ -244,6 +271,7 @@ export function registerCoreTools(server, storage, rateLimiter, engineVersion) {
                 cost_estimate: costEstimate,
                 target: outputTarget,
                 state,
+                refinement_edits: refinementEdits,
             });
             const preview = {
                 request_id: requestId,
@@ -302,7 +330,7 @@ export function registerCoreTools(server, storage, rateLimiter, engineVersion) {
         ]).optional().describe('Optimization profile'),
         budgetSensitivity: z.enum(['low', 'medium', 'high']).optional().describe('Budget sensitivity'),
         latencySensitivity: z.enum(['low', 'medium', 'high']).optional().describe('Latency sensitivity'),
-        target: z.enum(['claude', 'openai', 'google', 'perplexity', 'generic']).default('claude').describe('Output/provider target'),
+        target: z.enum(['claude', 'openai', 'google', 'perplexity', 'generic']).optional().describe('Output/provider target; defaults to configured default_target'),
     }, async ({ prompt, context, profile, budgetSensitivity, latencySensitivity, target }) => {
         const ctx = await buildCtx(storage, rateLimiter);
         const { requestId } = ctx;
@@ -348,8 +376,8 @@ export function registerCoreTools(server, storage, rateLimiter, engineVersion) {
             const routingInput = {
                 taskType,
                 complexity: complexityResult.complexity,
-                budgetSensitivity: budgetSensitivity || 'medium',
-                latencySensitivity: latencySensitivity || 'medium',
+                budgetSensitivity,
+                latencySensitivity,
                 contextTokens,
                 riskScore: riskScoreResult.score,
                 profile: (profile || suggestedProfileName),
@@ -455,7 +483,10 @@ export function registerCoreTools(server, storage, rateLimiter, engineVersion) {
             const intentSpec = analyzePrompt(raw_prompt, context);
             const score = scorePrompt(intentSpec, context);
             // Threshold from config or strictness map
-            const threshold = ctx.config.threshold || STRICTNESS_THRESHOLDS[ctx.config.strictness] || 60;
+            const strictnessThreshold = STRICTNESS_THRESHOLDS[ctx.config.strictness] ?? 60;
+            const threshold = ctx.config.threshold === 60 && strictnessThreshold !== 60
+                ? strictnessThreshold
+                : (ctx.config.threshold ?? strictnessThreshold);
             const pass = score.total >= threshold;
             // Top 2 issues from rules (sorted deterministically: severity desc, rule asc)
             const ruleResults = runRules(raw_prompt, context, taskType);

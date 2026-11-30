@@ -50,7 +50,7 @@ function createMockSession(overrides?: Partial<Session>): Session {
 // ─── Tests ────────────────────────────────────────────────────────────────────
 
 test('sessionHistory', async (t) => {
-  await t.test('1. saveSession: saves session to session-{id}.json', async () => {
+  await t.test('1. saveSession: saves the LocalFsStorage session filename', async () => {
     const tempDir = path.join(tmpdir(), `session-test-${randomUUID()}`);
     await fs.mkdir(tempDir, { recursive: true });
 
@@ -60,7 +60,7 @@ test('sessionHistory', async (t) => {
     const saved = await mgr.saveSession(session);
     assert.equal(saved, true);
 
-    const expectedPath = path.join(tempDir, `session-${session.id}.json`);
+    const expectedPath = path.join(tempDir, `${session.id}.json`);
     const exists = await fs.stat(expectedPath).then(() => true).catch(() => false);
     assert.equal(exists, true);
 
@@ -379,7 +379,7 @@ test('sessionHistory', async (t) => {
     const saved = await mgr.saveSession(session);
     assert.equal(saved, true);
 
-    const expectedPath = path.join(tempDir, 'session-valid-id-123.json');
+    const expectedPath = path.join(tempDir, 'valid-id-123.json');
     const exists = await fs.stat(expectedPath).then(() => true).catch(() => false);
     assert.equal(exists, true);
 

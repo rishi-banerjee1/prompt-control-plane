@@ -3,12 +3,12 @@ export declare class SessionHistoryManager {
     private readonly dataDir;
     constructor(dataDir?: string);
     /**
-     * Save session to disk: ~/.prompt-control-plane/session-{id}.json
+     * Save session to disk in the shared LocalFsStorage sessions directory.
      * No throwing — returns success status.
      */
     saveSession(session: Session): Promise<boolean>;
     /**
-     * Load session by ID: ~/.prompt-control-plane/session-{id}.json
+     * Load session by ID from the shared LocalFsStorage sessions directory.
      */
     loadSession(sessionId: string): Promise<Session | null>;
     /**
@@ -32,7 +32,7 @@ export declare class SessionHistoryManager {
     }): Promise<SessionExport | null>;
     /**
      * Purge sessions by policy. Two-step safe: mode must be explicit.
-     * Only deletes session-*.json files — never touches audit.log, config, license, usage.
+     * Only deletes session JSON files from the dedicated sessions directory.
      * deleted_session_ids capped at 100, always sorted lexicographic.
      */
     purgeByPolicy(options: {

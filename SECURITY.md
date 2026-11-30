@@ -4,10 +4,10 @@
 
 | Version | Supported          |
 | ------- | ------------------ |
+| 5.4.x   | :white_check_mark: |
 | 5.3.x   | :white_check_mark: |
-| 5.2.x   | :white_check_mark: |
-| 5.1.x   | :x:                |
-| < 5.1   | :x:                |
+| 5.2.x   | :x:                |
+| < 5.2   | :x:                |
 
 Only the latest two minor versions receive security patches. Upgrade to the latest release for full coverage.
 
@@ -70,22 +70,20 @@ All data is stored locally at `~/.prompt-control-plane/`:
 ### Input hardening
 
 - **Null byte stripping** on all prompt inputs
-- **Whitespace normalization** (capped at 2 consecutive newlines)
+- **Whitespace bounds** (removes null bytes and caps unusually long whitespace runs; it does not normalize every newline sequence)
 - **Session ID sanitization** (alphanumeric + hyphens only, path traversal prevention)
-- **ReDoS protection** on custom rule patterns (nested quantifier rejection, 10K char input cap)
+- **ReDoS protection** on custom rule patterns (pattern validation plus worker-thread termination for runtime timeouts)
 - **Path traversal prevention** in file-based storage
 
 ### Supply chain
 
 - **3 runtime dependencies:** `@modelcontextprotocol/sdk`, `zod`, `fast-glob`. See `package.json` and the lockfile for current versions.
-- **CI runs SCA, SAST, DAST-style header/CSP checks, and dependency review** on every development path where GitHub checks are enforced
-- **Root and video explainer dependency trees are audited** with a moderate+ severity threshold
-- **Dependabot** enabled for root npm, video explainer npm, and GitHub Actions dependencies
+- **CI runs a moderate-level npm audit, SAST, dependency review, tests, CodeQL, and Action self-tests** through separate required workflows
+- **The root dependency tree is audited** with a moderate+ severity threshold
 - **CodeQL security-extended** runs on pull requests, main pushes, and a weekly schedule
 - **CODEOWNERS** maps repository ownership for security-sensitive surfaces
-- **Branch protection** requires Node tests, Enterprise Security Gates, CodeQL, Dependency Review, and PR review gates on `main`; repository admins retain an explicit solo-maintainer pass-through after checks are green
 - **All third-party GitHub Actions are pinned to immutable commit SHAs** with readable version comments
-- **CycloneDX 1.5 SBOMs** for the root and video explainer dependency trees are generated on every CI run and retained as evidence for 90 days
+- **CI generates a CycloneDX SBOM** for the root dependency tree and retains it as an artifact for 90 days
 - **No postinstall scripts** — the package runs no code during installation
 
 ### Required security gates
@@ -97,17 +95,11 @@ npm run security:all
 This gate runs:
 
 - `npm audit --audit-level=moderate`
-- `npm audit --audit-level=moderate --prefix video-explainer`
-- deterministic SAST checks for browser parsing sinks, code execution sinks, wildcard `postMessage`, and high-confidence secrets
-- deterministic DAST-style checks for Cloudflare Pages security headers and CSP baselines
+- deterministic SAST checks for source sinks, high-confidence secrets, immutable Action pins, unsafe Action input interpolation, and module-level stateful regex use
+- CI regression tests for custom-regex timeouts, audit-chain integrity, configuration-lock protection, session round trips, and provider checklist coverage
+- a post-build `dist/` freshness check to keep committed runtime files in sync with TypeScript sources
 
-For the enterprise audit-readiness playbook, lessons learned, and repeatable pre-review checklist, see [`ENTERPRISE_SECURITY_LEARNINGS.md`](ENTERPRISE_SECURITY_LEARNINGS.md).
-
-Live header verification can be run against production:
-
-```bash
-DAST_BASE_URL=https://getpcp.site npm run security:dast
-```
+The website repository separately checks public release surfaces against the GitHub source, active MCP Registry version, Marketplace metadata, and npm version.
 
 ## Security-Related Configuration
 

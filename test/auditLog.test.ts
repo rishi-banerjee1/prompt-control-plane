@@ -276,6 +276,24 @@ describe('AuditLogger', async () => {
     assert.equal(result.entry_count, 0);
   });
 
+  it('serializes concurrent appends into one valid hash chain', async () => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'audit-test-'));
+    const loggers = [new AuditLogger(dir), new AuditLogger(dir), new AuditLogger(dir)];
+    await Promise.all(Array.from({ length: 25 }, (_, i) => loggers[i % loggers.length].append(makeEntry({ request_id: `parallel-${i}` }))));
+    const result = await loggers[0].verifyChain();
+    assert.deepEqual(result, { valid: true, entry_count: 25 });
+    await fs.rm(dir, { recursive: true });
+  });
+
+  it('fails closed when the audit log is malformed', async () => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'audit-test-'));
+    await fs.writeFile(path.join(dir, 'audit.log'), '{broken json\n', 'utf8');
+    const result = await new AuditLogger(dir).verifyChain();
+    assert.equal(result.valid, false);
+    assert.equal(result.broken_at_index, 0);
+    await fs.rm(dir, { recursive: true });
+  });
+
   it('18. GENESIS_HASH is 64 zero chars', () => {
     assert.equal(GENESIS_HASH.length, 64);
     assert.match(GENESIS_HASH, /^0{64}$/);

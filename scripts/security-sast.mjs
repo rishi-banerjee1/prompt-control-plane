@@ -98,12 +98,79 @@ function scanActionPins(file, text) {
   }
 }
 
+function scanActionRunInterpolation(file, text) {
+  const lines = text.split('\n');
+  let inRunBlock = false;
+  for (let index = 0; index < lines.length; index += 1) {
+    const line = lines[index];
+    if (/^\s{4}run:\s*\|\s*$/.test(line)) {
+      inRunBlock = true;
+      continue;
+    }
+    if (inRunBlock && /^\s{4}\S/.test(line)) inRunBlock = false;
+    if (inRunBlock && /\$\{\{\s*(?:inputs\.|github\.action_ref)/.test(line)) {
+      findings.push({
+        rule: 'CI-INJECTION-001',
+        file: relative(root, file),
+        line: index + 1,
+        message: 'Action inputs and action_ref must enter shell scripts through env, not inline expressions',
+      });
+    }
+  }
+}
+
+function scanActionOutputHandling(file, text) {
+  const requirements = [
+    [/PCP_OUTPUT=\$\("\$PCP_BIN" "\$@" 2>"\$PCP_STDERR_FILE"\)/, 'stdout JSON must be captured separately from stderr'],
+    [/PCP_OUTPUT_DELIMITER=.*randomBytes/, 'GITHUB_OUTPUT must use an unpredictable delimiter'],
+  ];
+  for (const [pattern, message] of requirements) {
+    if (!pattern.test(text)) {
+      findings.push({ rule: 'CI-ACTION-OUTPUT-001', file: relative(root, file), line: 1, message });
+    }
+  }
+  if (!text.includes('[0-9a-fA-F]{40}')) {
+    findings.push({
+      rule: 'CI-ACTION-OUTPUT-001',
+      file: relative(root, file),
+      line: 1,
+      message: 'immutable commit refs must be accepted by the Action',
+    });
+  }
+  if (/PCP_OUTPUT=\([^\n]*2>&1/.test(text)) {
+    findings.push({
+      rule: 'CI-ACTION-OUTPUT-001',
+      file: relative(root, file),
+      line: 1,
+      message: 'Action JSON capture must not merge stderr into stdout',
+    });
+  }
+}
+
+function scanModuleStatefulRegexes(file, text) {
+  const declarations = /^(?:export\s+)?(?:const|let|var)\s+(\w+)\s*=\s*\/[^\n]*\/[a-z]*[gy][a-z]*\s*;?\s*$/gm;
+  for (const match of text.matchAll(declarations)) {
+    const identifier = match[1];
+    const start = match.index + match[0].length;
+    if (!new RegExp(`\\b${identifier}\\.(?:test|exec)\\s*\\(`).test(text.slice(start))) continue;
+      findings.push({
+        rule: 'JS-REGEX-STATE-001',
+        file: relative(root, file),
+        line: lineForIndex(text, match.index),
+        message: 'Module-level global/sticky regexes retain lastIndex between calls',
+      });
+  }
+}
+
 for (const dir of sourceRoots) {
   walk(join(root, dir), file => {
     const ext = extname(file);
     if (!textExts.has(ext)) return;
     const text = readFileSync(file, 'utf8');
-    if (['.js', '.mjs', '.ts', '.tsx'].includes(ext)) scanJsText(file, text);
+    if (['.js', '.mjs', '.ts', '.tsx'].includes(ext)) {
+      scanJsText(file, text);
+      scanModuleStatefulRegexes(file, text);
+    }
   });
 }
 
@@ -120,6 +187,9 @@ walk(join(root, '.github', 'workflows'), file => {
   scanActionPins(file, readFileSync(file, 'utf8'));
 });
 scanActionPins(join(root, 'action.yml'), readFileSync(join(root, 'action.yml'), 'utf8'));
+const actionText = readFileSync(join(root, 'action.yml'), 'utf8');
+scanActionRunInterpolation(join(root, 'action.yml'), actionText);
+scanActionOutputHandling(join(root, 'action.yml'), actionText);
 
 if (warnings.length) {
   console.log('Security SAST warnings:');

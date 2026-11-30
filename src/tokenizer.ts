@@ -17,8 +17,12 @@
  */
 export function estimatePromptTokens(text: string | undefined): number {
   if (!text) return 0;
-  const words = text.trim().split(/\s+/).length;
-  return Math.ceil(words * 1.3);
+  const normalized = text.trim();
+  if (!normalized) return 0;
+  const words = normalized.split(/\s+/).length;
+  const wordEstimate = words * 1.3;
+  const denseTextEstimate = Math.ceil(normalized.length / 4);
+  return Math.ceil(Math.max(wordEstimate, denseTextEstimate));
 }
 
 /**

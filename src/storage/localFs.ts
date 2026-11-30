@@ -4,7 +4,7 @@
 
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { createHash } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { log } from '../logger.js';
 import { PLAN_LIMITS } from '../types.js';
 import { DEFAULT_CONFIG, DEFAULT_USAGE, DEFAULT_STATS } from './interface.js';
@@ -29,10 +29,6 @@ const DEFAULT_DATA_DIR = path.join(
 );
 const SESSION_TTL_MS = 30 * 60 * 1000; // 30 minutes
 const MAX_JSON_BYTES = 1_048_576; // 1MB — defensive stringify cap
-
-// ─── In-Memory Session Fallback (ephemeral mode) ─────────────────────────────
-
-const ephemeralSessions = new Map<string, Session>();
 
 // ─── Static Helpers ──────────────────────────────────────────────────────────
 
@@ -63,6 +59,7 @@ export class LocalFsStorage implements StorageInterface {
   private readonly configFile: string;
   private readonly statsFile: string;
   private readonly licenseFile: string;
+  private readonly ephemeralSessions = new Map<string, Session>();
 
   constructor(dataDir?: string) {
     this.dataDir = dataDir || DEFAULT_DATA_DIR;
@@ -108,10 +105,10 @@ export class LocalFsStorage implements StorageInterface {
 
   private _readJsonFile<T>(filepath: string, defaults: T): T {
     try {
-      if (!fs.existsSync(filepath)) return { ...defaults };
+      if (!fs.existsSync(filepath)) return defaults === null ? defaults : { ...defaults };
       if (!this._isInsideDataDir(filepath)) {
         log.warn('storage', `Path outside data dir rejected: ${path.basename(filepath)}`);
-        return { ...defaults };
+        return defaults === null ? defaults : { ...defaults };
       }
       const raw = fs.readFileSync(filepath, 'utf-8');
       const parsed = JSON.parse(raw) as T;
@@ -129,7 +126,7 @@ export class LocalFsStorage implements StorageInterface {
       } catch {
         // If we can't even read the corrupt file, just log and continue
       }
-      return { ...defaults };
+      return defaults === null ? defaults : { ...defaults };
     }
   }
 
@@ -144,10 +141,11 @@ export class LocalFsStorage implements StorageInterface {
       return;
     }
     // Atomic write: write to temp file, then rename (POSIX-atomic on same FS).
-    // The .tmp.PID suffix prevents collision between concurrent processes.
-    const tmpPath = filepath + '.tmp.' + process.pid;
+    // A random exclusive temp file prevents symlink and collision attacks.
+    const tmpPath = filepath + `.tmp-${randomBytes(8).toString('hex')}`;
     try {
-      fs.writeFileSync(tmpPath, json, 'utf-8');
+      const fd = fs.openSync(tmpPath, 'wx', 0o600);
+      try { fs.writeFileSync(fd, json, 'utf-8'); } finally { fs.closeSync(fd); }
       fs.renameSync(tmpPath, filepath);
     } catch (err) {
       try { fs.unlinkSync(tmpPath); } catch { /* ignore cleanup failure */ }
@@ -156,9 +154,8 @@ export class LocalFsStorage implements StorageInterface {
   }
 
   /**
-   * Advisory file lock using lockfile (O_CREAT|O_EXCL — atomic creation).
-   * Fail-open: if the lock cannot be acquired after retries, logs a warning
-   * and executes `fn` anyway to avoid blocking the tool.
+   * File lock using O_CREAT|O_EXCL. Callers must not run a read-modify-write
+   * operation without it, because doing so can lose concurrent updates.
    */
   private _withLock<T>(filepath: string, fn: () => T): T {
     const lockPath = filepath + '.lock';
@@ -187,22 +184,17 @@ export class LocalFsStorage implements StorageInterface {
             }
           } catch { /* lock disappeared between checks — retry */ }
 
-          if (i === maxRetries - 1) {
-            log.warn('storage', `Could not acquire lock on ${path.basename(filepath)} after ${maxRetries} retries — proceeding without lock`);
-            break;
-          }
+          if (i === maxRetries - 1) throw new Error(`Could not acquire lock on ${path.basename(filepath)}`);
           // Busy-wait (synchronous context, no async available)
           const start = Date.now();
           while (Date.now() - start < retryDelay) { /* spin */ }
           continue;
         }
-        // Unexpected error (permission denied, etc.) — fail-open
-        log.warn('storage', `Lock error on ${path.basename(filepath)}: ${err.message ?? err} — proceeding without lock`);
-        break;
+        throw err;
       }
     }
 
-    // Execute under lock (or without lock if acquisition failed — fail-open)
+    if (!acquired) throw new Error(`Could not acquire lock on ${path.basename(filepath)}`);
     try {
       return fn();
     } finally {
@@ -381,7 +373,7 @@ export class LocalFsStorage implements StorageInterface {
         allowed: true,
         enforcement: null,
         usage,
-        limits: tierLimits,
+        limits: sanitizeLimits(tierLimits),
         remaining: {
           lifetime: tierLimits.lifetime === Infinity ? null : Math.max(0, tierLimits.lifetime - usage.total_optimizations),
           monthly: Math.max(0, tierLimits.monthly - periodOptimizations),
@@ -421,7 +413,7 @@ export class LocalFsStorage implements StorageInterface {
 
   async isProTier(): Promise<boolean> {
     const usage = await this.getUsage();
-    return usage.tier === 'pro' || usage.tier === 'power';
+    return usage.tier === 'pro' || usage.tier === 'power' || usage.tier === 'enterprise';
   }
 
   // ── Config ────────────────────────────────────────────────────────────────
@@ -437,10 +429,12 @@ export class LocalFsStorage implements StorageInterface {
 
   async setConfig(updates: Partial<OptimizerConfig>): Promise<OptimizerConfig> {
     try {
-      const current = await this.getConfig();
-      const merged = { ...current, ...updates, schema_version: 1 as const };
-      this._safeWriteJson(this.configFile, merged);
-      return merged;
+      return this._withLock(this.configFile, () => {
+        const current = this._readJsonFile<OptimizerConfig>(this.configFile, DEFAULT_CONFIG);
+        const merged = { ...current, ...updates, schema_version: 1 as const };
+        this._safeWriteJson(this.configFile, merged);
+        return merged;
+      });
     } catch (err) {
       log.error('storage', 'setConfig failed:', err instanceof Error ? err.message : String(err));
       return { ...DEFAULT_CONFIG };
@@ -454,7 +448,7 @@ export class LocalFsStorage implements StorageInterface {
       const config = await this.getConfig();
 
       if (config.ephemeral_mode) {
-        ephemeralSessions.set(session.id, session);
+        this.ephemeralSessions.set(session.id, session);
         return;
       }
 
@@ -476,9 +470,9 @@ export class LocalFsStorage implements StorageInterface {
       const config = await this.getConfig();
 
       if (config.ephemeral_mode) {
-        const session = ephemeralSessions.get(id);
+        const session = this.ephemeralSessions.get(id);
         if (session && Date.now() - session.last_accessed > SESSION_TTL_MS) {
-          ephemeralSessions.delete(id);
+          this.ephemeralSessions.delete(id);
           return undefined;
         }
         return session;
@@ -511,7 +505,7 @@ export class LocalFsStorage implements StorageInterface {
       const config = await this.getConfig();
 
       if (config.ephemeral_mode) {
-        ephemeralSessions.delete(id);
+        this.ephemeralSessions.delete(id);
         return;
       }
 
@@ -599,9 +593,9 @@ export class LocalFsStorage implements StorageInterface {
     }
 
     // Clean expired ephemeral sessions
-    for (const [id, session] of ephemeralSessions) {
+    for (const [id, session] of this.ephemeralSessions) {
       if (now - session.last_accessed > SESSION_TTL_MS) {
-        ephemeralSessions.delete(id);
+        this.ephemeralSessions.delete(id);
       }
     }
   }

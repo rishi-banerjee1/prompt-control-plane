@@ -93,16 +93,16 @@ function safeCompilePattern(pattern) {
  * @param patterns User-provided regex patterns (strings) to preserve
  * @returns Set of 0-indexed line numbers that must not be modified
  */
-export function markPreservedLines(lines, patterns) {
+export function markPreservedLines(lines, patterns, warnings = []) {
     const preserved = new Set();
     // ─── Internal preserve patterns (always active) ──────────────────────────
     const internalPatterns = [
         // H1 idempotency: mark the dedup placeholder so it's never collapsed further
-        /^\s*\.\.\.\s*\(\d+\s+duplicate lines removed\)\s*$/,
+        /^\s*(?:\.\.\.|…)\s*\(\d+\s+duplicate lines removed\)\s*$/,
     ];
     // ─── Compile user patterns with error handling ──────────────────────────
     let compiledUserPatterns = [];
-    let compileWarnings = [];
+    const compileWarnings = warnings;
     if (patterns && patterns.length > 0) {
         compiledUserPatterns = patterns
             .map((patternStr, idx) => {

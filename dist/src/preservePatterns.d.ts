@@ -7,7 +7,7 @@
  * @param patterns User-provided regex patterns (strings) to preserve
  * @returns Set of 0-indexed line numbers that must not be modified
  */
-export declare function markPreservedLines(lines: string[], patterns?: string[]): Set<number>;
+export declare function markPreservedLines(lines: string[], patterns?: string[], warnings?: string[]): Set<number>;
 /**
  * Check if a line is marked as preserved.
  * Used by heuristics to skip lines without re-checking patterns.

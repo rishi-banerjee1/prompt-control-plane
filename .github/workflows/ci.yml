@@ -46,6 +46,9 @@ jobs:
       - name: Build
         run: npm run build
 
+      - name: Verify committed dist is fresh
+        run: git diff --exit-code -- dist/
+
       - name: Run tests
         run: npm test
 

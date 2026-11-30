@@ -78,14 +78,28 @@ export const STOPWORDS = new Set([
  * @returns Deterministic JSON string (no whitespace)
  */
 export function stableStringify(obj: unknown): string {
-  if (obj === null || obj === undefined) return '';
-  if (typeof obj !== 'object') return String(obj);
-  if (Array.isArray(obj)) {
-    return '[' + obj.map(stableStringify).join(',') + ']';
-  }
-  const keys = Object.keys(obj as Record<string, unknown>).sort();
-  const pairs = keys.map(
-    (k) => `"${k}":${stableStringify((obj as Record<string, unknown>)[k])}`
-  );
-  return '{' + pairs.join(',') + '}';
+  const ancestors = new Set<object>();
+  const visit = (value: unknown, inArray = false): string | undefined => {
+    if (value === null) return 'null';
+    if (typeof value !== 'object') {
+      const encoded = JSON.stringify(value);
+      return encoded === undefined ? (inArray ? 'null' : undefined) : encoded;
+    }
+    if (ancestors.has(value)) throw new TypeError('Cannot stable-stringify a circular structure');
+    ancestors.add(value);
+    let result: string;
+    if (Array.isArray(value)) {
+      result = `[${value.map((item) => visit(item, true) ?? 'null').join(',')}]`;
+    } else {
+      const record = value as Record<string, unknown>;
+      const pairs = Object.keys(record).sort().flatMap((key) => {
+        const encoded = visit(record[key]);
+        return encoded === undefined ? [] : [`${JSON.stringify(key)}:${encoded}`];
+      });
+      result = `{${pairs.join(',')}}`;
+    }
+    ancestors.delete(value);
+    return result;
+  };
+  return visit(obj) ?? '';
 }

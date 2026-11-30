@@ -129,6 +129,15 @@ describe('generateChecklist', () => {
     assert.ok(constraints?.present, 'Constraints should be detected in markdown format');
   });
 
+  it('detects structural elements in the OpenAI serialization', () => {
+    const spec = analyzePrompt('Fix the bug in src/app.ts');
+    const { prompt } = compilePrompt(spec, 'Relevant context', 'openai');
+    const checklist = generateChecklist(prompt);
+    for (const name of ['Role', 'Goal', 'Definition of Done', 'Constraints', 'Workflow', 'Output Format', 'Uncertainty Policy']) {
+      assert.equal(checklist.items.find(i => i.name === name)?.present, true, `${name} should be detected`);
+    }
+  });
+
   it('items are in canonical order', () => {
     const spec = analyzePrompt('Write a blog post for my team');
     const { prompt } = compilePrompt(spec, undefined, 'claude');

@@ -41,8 +41,8 @@ export interface TierModelEntry {
 export interface ModelRoutingInput {
     taskType: TaskType;
     complexity: ReasoningComplexity;
-    budgetSensitivity: 'low' | 'medium' | 'high';
-    latencySensitivity: 'low' | 'medium' | 'high';
+    budgetSensitivity?: 'low' | 'medium' | 'high';
+    latencySensitivity?: 'low' | 'medium' | 'high';
     contextTokens: number;
     riskScore: number;
     profile?: OptimizationProfile;
@@ -194,6 +194,7 @@ export interface Session {
     compilation_checklist: CompilationChecklist;
     cost_estimate: CostEstimate;
     answers: Record<string, string>;
+    refinement_edits?: string[];
 }
 export interface SessionRecord {
     schema_version: 1;
@@ -213,6 +214,7 @@ export interface SessionExport {
     created_at: number;
     state: SessionState;
     raw_prompt: string;
+    context?: string;
     compiled_prompt: string;
     quality_before: number;
     confidence: 'low' | 'medium' | 'high';

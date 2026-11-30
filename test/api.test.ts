@@ -71,6 +71,17 @@ describe('Barrel exports', () => {
   });
 });
 
+describe('analyzer repeatability', () => {
+  it('detects file references and code blocks consistently across calls', () => {
+    const prompt = 'Review src/auth.ts and preserve this example:\n```ts\nconst x = 1;\n```';
+    const first = analyzePrompt(prompt).inputs_detected;
+    const second = analyzePrompt(prompt).inputs_detected;
+    assert.deepEqual(second, first);
+    assert.ok(first.includes('src/auth.ts'));
+    assert.ok(first.includes('[inline code block]'));
+  });
+});
+
 // ─── optimize() ──────────────────────────────────────────────────────────────
 
 describe('optimize()', () => {
