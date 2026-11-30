@@ -116,7 +116,7 @@ export class LocalFsStorage {
             return;
         }
         // Atomic write: write to temp file, then rename (POSIX-atomic on same FS).
-        // The .tmp.PID suffix prevents collision between concurrent processes.
+        // A random exclusive temp file prevents symlink and collision attacks.
         const tmpPath = filepath + `.tmp-${randomBytes(8).toString('hex')}`;
         try {
             const fd = fs.openSync(tmpPath, 'wx', 0o600);
