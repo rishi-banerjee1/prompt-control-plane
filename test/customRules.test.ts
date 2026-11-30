@@ -71,6 +71,7 @@ test('Runtime safety: catastrophic regex is terminated outside the main thread',
   const rule: CustomRule = {
     id: 'redos_probe',
     description: 'ReDoS timeout probe',
+    // Deliberately catastrophic input: this test proves the regex worker terminates ReDoS probes.
     pattern: '^(a|aa)+$',
     applies_to: 'all',
     severity: 'BLOCKING',
