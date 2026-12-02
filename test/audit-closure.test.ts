@@ -242,9 +242,9 @@ test('H6: execute Action shell against hostile inputs, ref matrix and clean JSON
   const fakeNpm = path.join(fakeBin,'npm');
   writeFileSync(fakeNpm, '#!/bin/bash\nset -eu\nprintf "%s\\n" "$@" > "$FAKE_NPM_LOG"\nwhile [ "$1" != "--prefix" ]; do shift; done\nshift\nmkdir -p "$1/node_modules/.bin"\nln -s "$TRUSTED_PCP_BIN" "$1/node_modules/.bin/pcp"\n');chmodSync(fakeNpm,0o700);
   writeFileSync(path.join(work,'prompt.md'), good);
-  const run = (ref: string, subcommand='optimize', files=path.join(work,'prompt.md')) => {
+  const run = (ref: string, subcommand='optimize', files=path.join(work,'prompt.md'), threshold='0') => {
     const output=path.join(work,'output');writeFileSync(output,'');
-    const result=spawnSync('bash',['-e','-c',script], {cwd:work,encoding:'utf8',env:{...process.env,PCP_DATA_DIR:dir,PATH:fakeBin+path.delimiter+process.env.PATH,PCP_VERSION_INPUT:ref,PCP_ACTION_REF:'',PCP_SUBCOMMAND_INPUT:subcommand,PCP_FILES_INPUT:files,PCP_THRESHOLD_INPUT:'0',PCP_STRICTNESS_INPUT:'standard',GITHUB_OUTPUT:output,GITHUB_ACTION_PATH:root,RUNNER_TEMP:work,FAKE_NPM_LOG:path.join(work,'npm.log'),TRUSTED_PCP_BIN:path.join(root,'bin/pcp.js')}});
+    const result=spawnSync('bash',['-e','-c',script], {cwd:work,encoding:'utf8',env:{...process.env,PCP_DATA_DIR:dir,PATH:fakeBin+path.delimiter+process.env.PATH,PCP_VERSION_INPUT:ref,PCP_ACTION_REF:'',PCP_SUBCOMMAND_INPUT:subcommand,PCP_FILES_INPUT:files,PCP_THRESHOLD_INPUT:threshold,PCP_STRICTNESS_INPUT:'standard',GITHUB_OUTPUT:output,GITHUB_ACTION_PATH:root,RUNNER_TEMP:work,FAKE_NPM_LOG:path.join(work,'npm.log'),TRUSTED_PCP_BIN:path.join(root,'bin/pcp.js')}});
     return {...result,output:readFileSync(output,'utf8')};
   };
   const delimiters=new Set();
@@ -257,6 +257,8 @@ test('H6: execute Action shell against hostile inputs, ref matrix and clean JSON
   assert.equal(delimiters.size,4);
   const bad=run('$(touch PWNED)');assert.notEqual(bad.status,0);assert.equal(existsSync(path.join(work,'PWNED')),false);
   const hostile=run('', 'check; touch PWNED');assert.notEqual(hostile.status,0);assert.equal(existsSync(path.join(work,'PWNED')),false);
+  const hostileFile=run('', 'check', path.join(work,'$(touch PWNED).md'));assert.notEqual(hostileFile.status,0);assert.equal(existsSync(path.join(work,'PWNED')),false);
+  const hostileThreshold=run('', 'check', undefined, '$(touch PWNED)');assert.notEqual(hostileThreshold.status,0);assert.equal(existsSync(path.join(work,'PWNED')),false);
 });
 
 test('M3: advisory/enforce, task scope, custom severity and exact risk boundaries', async () => {

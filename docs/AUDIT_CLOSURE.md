@@ -1,6 +1,6 @@
 # Audit closure: 5.4.6
 
-Status: all local regression and security gates passed; public release verification in progress. This file is updated with final evidence after publication.
+Status: closed for the identified audit findings and requested release workflows. Version 5.4.6 is published and verified. npm is excluded; GitHub catalog inclusion remains external and unconfirmed.
 
 Scope: the findings in the Antigravity PCP audit, the later coverage review, the engine repository, the separate website repository, and public distribution. npm publication is explicitly excluded by the maintainer.
 
@@ -29,52 +29,52 @@ The 5.4.5 release attempt exposed packaging nondeterminism: local Wrangler cache
 
 IDs are closure-report labels, not IDs assigned by the source audit. Test paths are relative to the engine repository unless prefixed with website.
 
-| ID | Finding | Fix | Verification |
-|---|---|---|---|
-| H1 | Stateful regex detection | Stateless/repeatable analysis | api.test.ts repeatability; SAST regex-state guard |
-| H2 | Lock replacement and verifier leak | Reject active-lock replacement; omit verifier | admin.test.ts real handlers |
-| H3 | Split session storage paths | Unified filenames and sessions directory | storage.test.ts roundtrip; session lifecycle/history suites |
-| H4 | Refinement loses answers and edits | Persist answers and accumulated edits | audit-closure.test.ts repeated refinement and disk reload; mcp-transport.test.ts |
-| H5 | Hook schema and exit handling | Parse results[0], warn-only and explicit threshold | Execute generated hook on passing and failing prompts in audit-closure.test.ts |
-| H6 | Action injection, output capture and refs | Environment inputs, stderr separation, random delimiter, supported refs | Executed Action-shell matrix in audit-closure.test.ts; Action self-test and SAST across composite and workflow run blocks |
-| H7 | Concurrent audit writes and fail-open verify | Lock, reread chain head, serialize append, reject malformed chains | auditLog.test.ts; four-process/48-entry test in audit-closure.test.ts |
-| H8 | ReDoS, inconsistent limits, duplicate IDs | Worker timeout, 200-character limit, duplicate rejection | customRules.test.ts timeout; audit-closure.test.ts exact 200/201 boundaries and duplicate IDs |
-| M1 | Missing built-in risk weights | Weights for all 14 rules | reproducibility.test.ts and risk-score.test.ts |
-| M2 | Regex definitions absent from fingerprint | Hash actual RegExp representations | audit-closure.test.ts changes a regex in an isolated module copy and asserts fingerprint changes |
-| M3 | Policy task/custom-rule/risk errors | Enforce custom matches and thresholds with detected task type | Handler matrix: advisory/enforce, task scope, blocking/nonblocking, 39/40/41 risk scores; optimize/approve/pre-flight tests |
-| M4 | Schema defaults mask configured target | Optional schema values; resolve stored defaults | Handler and stdio tests; explicit override; cost/routing target tests |
-| M5 | Profile defaults masked | Resolve optional sensitivities through profile | All five profiles with omitted/low/high budget sensitivities compared with routing engine |
-| M6 | Strictness, threshold zero | Nullish-aware threshold resolution | Handler threshold 0 and strict-default cases; CLI config threshold tests; policy boundary tests |
-| M7 | OpenAI checklist misses sections | Recognize OpenAI labels | scorer.test.ts OpenAI regression |
-| M8 | Compression index drift | Recompute protection at each stage | Combined pipeline fixture, preserved middle line/code/comment; zone and invariance suites |
-| M9 | H4 stub-collapse default inverted | Explicit opt-in | compiler.test.ts disabled/enabled comparison |
-| M10 | H5 zones and marker placement | Keep zones; mark first omitted section | Combined aggressive fixture asserts protected content and marker before preserved middle |
-| M11 | Unicode marker/warning loss | Preserve ellipsis markers; expose pipeline warnings | audit-closure.test.ts Unicode marker and oversized-pattern warning propagation |
-| M12 | Decomposition hint wrong signal | Use emitted multi_part_count | Handler test checks emitted count against hint |
-| M13 | Double-counted context and wrong savings | Estimate compiled text once; monetary catalog delta | Direct API cost equivalence and persisted statistics delta test |
-| M14 | Division by zero | Guard denominator | deltas.test.ts zero-token formatting |
-| M15 | License signature TypeError | Validate type before decoding | license.test.ts malformed-signature regression |
-| L1 | Enterprise omitted from storage tier logic | Correct compatibility classification | audit-closure.test.ts enterprise eligibility |
-| L2 | Infinity serialization | Serialize unlimited limits as null | Handler JSON tests; session export suite |
-| L3 | Null license semantics | Correct empty-license behavior | Real license_status handler and stdio tests |
-| L4 | Shared ephemeral map | Instance-owned sessions | Two-storage-instance isolation assertion |
-| L5 | Config writes without mutex | Lock writes; do not mutate on contention | Hold config lock and compare file bytes after attempted update |
-| L6 | Predictable temp files | Exclusive random temp files and restrictive permissions | Symlink victim remains unchanged; lifecycle/custom-rule permission and atomic-write tests |
-| L7 | Empty sanitized session ID | Reject empty ID | security.test.ts |
-| L8 | Zero-day purge ignored | Distinguish zero from absence | Zero-day dry-run assertions and lifecycle suite |
-| L9 | Export misses context/complexity/custom risk | Recompute metadata with stored context/task/custom rules | Export regression asserts context, complexity, applied rule and computed risk |
-| L10 | Corrupt hook settings overwritten | Only ENOENT permits a new settings object | Generated-hook test preserves malformed settings byte-for-byte |
-| L11 | Literal newline output | Emit actual newline | Hook uninstall output assertion |
-| L12 | CLI threshold/enforcement ignored | Apply config and policy before checks | CLI threshold-zero and custom BLOCKING enforcement tests |
-| L13 | Custom-rule data directory ignored | Honor PCP_DATA_DIR | CLI reads rules from isolated directory; default-instance isolation regression |
-| L14 | CLI target ignores config | Resolve configured target | CLI optimize returns configured OpenAI target |
-| L15 | Whitespace/minified token estimates | Empty handling and character floor | Whitespace-zero and dense 4,000-character fixture |
-| L16 | Stable serialization escaping/cycles | Valid escaping; reject cycles | constants.test.ts dedicated assertions |
-| L17 | Pruner regex injection/boundaries | Escape keywords | Hostile bracket, wildcard, literal-dot and word-boundary fixtures |
-| L18 | Invalid policy risk dimension | Remove incorrect label | Policy metadata property assertion |
-| L19 | Unreachable routing override | Remove dead branch | Direct small-tier selection assertion; routing suite |
-| L20 | Inaccurate security claims | Scope SECURITY.md to actual behavior | Source review and security-claim regression; website copy updated |
-| L21 | Duplicate SAST traversal | Scan root once | Nested synthetic-secret fixture produces exactly one finding |
+| ID | Finding | Source | Fix | Verification |
+|---|---|---|---|---|
+| H1 | Stateful regex detection | [analyzer.ts](../src/analyzer.ts) | Stateless/repeatable analysis | [api.test.ts](../test/api.test.ts) repeatability; SAST regex-state guard |
+| H2 | Lock replacement and verifier leak | [admin.ts](../src/tools/admin.ts) | Reject active-lock replacement; omit verifier | [admin.test.ts](../test/admin.test.ts) real handlers |
+| H3 | Split session storage paths | [localFs.ts](../src/storage/localFs.ts), [sessionHistory.ts](../src/sessionHistory.ts) | Unified filenames and sessions directory | [storage.test.ts](../test/storage.test.ts) roundtrip; session lifecycle/history suites |
+| H4 | Refinement loses answers and edits | [core.ts](../src/tools/core.ts) | Persist answers and accumulated edits | [audit-closure.test.ts](../test/audit-closure.test.ts) repeated refinement and disk reload; [mcp-transport.test.ts](../test/mcp-transport.test.ts) |
+| H5 | Hook schema and exit handling | [lint-cli.ts](../src/lint-cli.ts) | Parse results[0], warn-only and explicit threshold | Execute generated hook on passing and failing prompts in [audit-closure.test.ts](../test/audit-closure.test.ts) |
+| H6 | Action injection, output capture and refs | [action.yml](../action.yml), [action-selftest.yml](../.github/workflows/action-selftest.yml) | Environment inputs, stderr separation, random delimiter, supported refs | Executed Action-shell matrix in [audit-closure.test.ts](../test/audit-closure.test.ts); Action self-test and SAST across composite and workflow run blocks |
+| H7 | Concurrent audit writes and fail-open verify | [auditLog.ts](../src/auditLog.ts) | Lock, reread chain head, serialize append, reject malformed chains | [auditLog.test.ts](../test/auditLog.test.ts); four-process/48-entry test in [audit-closure.test.ts](../test/audit-closure.test.ts) |
+| H8 | ReDoS, inconsistent limits, duplicate IDs | [customRules.ts](../src/customRules.ts), [customRegexWorker.ts](../src/customRegexWorker.ts) | Worker timeout, 200-character limit, duplicate rejection | [customRules.test.ts](../test/customRules.test.ts) timeout; [audit-closure.test.ts](../test/audit-closure.test.ts) exact 200/201 boundaries and duplicate IDs |
+| M1 | Missing built-in risk weights | [rules.ts](../src/rules.ts) | Weights for all 14 rules | [reproducibility.test.ts](../test/reproducibility.test.ts) and [risk-score.test.ts](../test/risk-score.test.ts) |
+| M2 | Regex definitions absent from fingerprint | [rules.ts](../src/rules.ts) | Hash actual RegExp representations | [audit-closure.test.ts](../test/audit-closure.test.ts) changes a regex in an isolated module copy and asserts fingerprint changes |
+| M3 | Policy task/custom-rule/risk errors | [core.ts](../src/tools/core.ts), [analysis.ts](../src/tools/analysis.ts), [policy.ts](../src/policy.ts) | Enforce custom matches and thresholds with detected task type | Handler matrix: advisory/enforce, task scope, blocking/nonblocking, 39/40/41 risk scores; optimize/approve/pre-flight tests |
+| M4 | Schema defaults mask configured target | [core.ts](../src/tools/core.ts), [analysis.ts](../src/tools/analysis.ts) | Optional schema values; resolve stored defaults | Handler and stdio tests; explicit override; cost/routing target tests |
+| M5 | Profile defaults masked | [types.ts](../src/types.ts), [analysis.ts](../src/tools/analysis.ts) | Resolve optional sensitivities through profile | All five profiles with omitted/low/high budget sensitivities compared with routing engine |
+| M6 | Strictness, threshold zero | [core.ts](../src/tools/core.ts), [lint-cli.ts](../src/lint-cli.ts) | Nullish-aware threshold resolution | Handler threshold 0 and strict-default cases; CLI config threshold tests; policy boundary tests |
+| M7 | OpenAI checklist misses sections | [scorer.ts](../src/scorer.ts) | Recognize OpenAI labels | [scorer.test.ts](../test/scorer.test.ts) OpenAI regression |
+| M8 | Compression index drift | [compiler.ts](../src/compiler.ts) | Recompute protection at each stage | Combined pipeline fixture, preserved middle line/code/comment; zone and invariance suites |
+| M9 | H4 stub-collapse default inverted | [compiler.ts](../src/compiler.ts) | Explicit opt-in | [compiler.test.ts](../test/compiler.test.ts) disabled/enabled comparison |
+| M10 | H5 zones and marker placement | [compiler.ts](../src/compiler.ts) | Keep zones; mark first omitted section | Combined aggressive fixture asserts protected content and marker before preserved middle |
+| M11 | Unicode marker/warning loss | [preservePatterns.ts](../src/preservePatterns.ts), [compiler.ts](../src/compiler.ts) | Preserve ellipsis markers; expose pipeline warnings | [audit-closure.test.ts](../test/audit-closure.test.ts) Unicode marker and oversized-pattern warning propagation |
+| M12 | Decomposition hint wrong signal | [analysis.ts](../src/tools/analysis.ts) | Use emitted multi_part_count | Handler test checks emitted count against hint |
+| M13 | Double-counted context and wrong savings | [api.ts](../src/api.ts), [core.ts](../src/tools/core.ts) | Estimate compiled text once; monetary catalog delta | Direct API cost equivalence and persisted statistics delta test |
+| M14 | Division by zero | [deltas.ts](../src/deltas.ts) | Guard denominator | [deltas.test.ts](../test/deltas.test.ts) zero-token formatting |
+| M15 | License signature TypeError | [license.ts](../src/license.ts) | Validate type before decoding | [license.test.ts](../test/license.test.ts) malformed-signature regression |
+| L1 | Enterprise omitted from storage tier logic | [localFs.ts](../src/storage/localFs.ts) | Correct compatibility classification | [audit-closure.test.ts](../test/audit-closure.test.ts) enterprise eligibility |
+| L2 | Infinity serialization | [admin.ts](../src/tools/admin.ts), [localFs.ts](../src/storage/localFs.ts) | Serialize unlimited limits as null | Handler JSON tests; session export suite |
+| L3 | Null license semantics | [localFs.ts](../src/storage/localFs.ts) | Correct empty-license behavior | Real license_status handler and stdio tests |
+| L4 | Shared ephemeral map | [localFs.ts](../src/storage/localFs.ts) | Instance-owned sessions | Two-storage-instance isolation assertion |
+| L5 | Config writes without mutex | [localFs.ts](../src/storage/localFs.ts) | Lock writes; do not mutate on contention | Hold config lock and compare file bytes after attempted update |
+| L6 | Predictable temp files | [localFs.ts](../src/storage/localFs.ts), [sessionHistory.ts](../src/sessionHistory.ts) | Exclusive random temp files and restrictive permissions | Symlink victim remains unchanged; lifecycle/custom-rule permission and atomic-write tests |
+| L7 | Empty sanitized session ID | [sessionHistory.ts](../src/sessionHistory.ts) | Reject empty ID | [security.test.ts](../test/security.test.ts) |
+| L8 | Zero-day purge ignored | [sessionHistory.ts](../src/sessionHistory.ts) | Distinguish zero from absence | Zero-day dry-run assertions and lifecycle suite |
+| L9 | Export misses context/complexity/custom risk | [sessionHistory.ts](../src/sessionHistory.ts) | Recompute metadata with stored context/task/custom rules | Export regression asserts context, complexity, applied rule and computed risk |
+| L10 | Corrupt hook settings overwritten | [lint-cli.ts](../src/lint-cli.ts) | Only ENOENT permits a new settings object | Generated-hook test preserves malformed settings byte-for-byte |
+| L11 | Literal newline output | [lint-cli.ts](../src/lint-cli.ts) | Emit actual newline | Hook uninstall output assertion |
+| L12 | CLI threshold/enforcement ignored | [lint-cli.ts](../src/lint-cli.ts) | Apply config and policy before checks | CLI threshold-zero and custom BLOCKING enforcement tests |
+| L13 | Custom-rule data directory ignored | [customRules.ts](../src/customRules.ts) | Honor PCP_DATA_DIR | CLI reads rules from isolated directory; default-instance isolation regression |
+| L14 | CLI target ignores config | [lint-cli.ts](../src/lint-cli.ts) | Resolve configured target | CLI optimize returns configured OpenAI target |
+| L15 | Whitespace/minified token estimates | [tokenizer.ts](../src/tokenizer.ts) | Empty handling and character floor | Whitespace-zero and dense 4,000-character fixture |
+| L16 | Stable serialization escaping/cycles | [constants.ts](../src/constants.ts) | Valid escaping; reject cycles | [constants.test.ts](../test/constants.test.ts) dedicated assertions |
+| L17 | Pruner regex injection/boundaries | [pruner.ts](../src/pruner.ts) | Escape keywords | Hostile bracket, wildcard, literal-dot and word-boundary fixtures |
+| L18 | Invalid policy risk dimension | [policy.ts](../src/policy.ts) | Remove incorrect label | Policy metadata property assertion |
+| L19 | Unreachable routing override | [estimator.ts](../src/estimator.ts) | Remove dead branch | Direct small-tier selection assertion; routing suite |
+| L20 | Inaccurate security claims | [SECURITY.md](../SECURITY.md) | Scope SECURITY.md to actual behavior | Source review and security-claim regression; website copy updated |
+| L21 | Duplicate SAST traversal | [security-sast.mjs](../scripts/security-sast.mjs) | Scan root once | Nested synthetic-secret fixture produces exactly one finding |
 
 ## Open-source cleanup
 
@@ -88,13 +88,35 @@ New website regressions cover initial load with damaged local storage, optimizer
 
 Local engine suite: 878 tests passed across 168 suites. Focused additions: 25 audit-closure tests and one real stdio MCP test. Website checks: eight passed (four governance workflows and four HTML security regressions). Dependency audit: zero vulnerabilities. SAST: zero warnings. Obsolete simulated paid-tier tests were replaced by real handler tests; total suite counts reflect that replacement.
 
-Public release and live-browser results are recorded here after publication.
+Verified release source: `f6644e16441b4c0dba0baffdb5a3f46d20705af8` (`v5.4.6`). Website production source: `36952a6665e391b9fe15f2fb2d281cc265ecd193`.
+
+| Surface | Result | Evidence |
+|---|---|---|
+| Engine CI | Passed on Node 20 and 22, including tarball installation | [CI run](https://github.com/rishi-banerjee1/prompt-control-plane/actions/runs/46904372401) |
+| Action self-test | Passed | [Run](https://github.com/rishi-banerjee1/prompt-control-plane/actions/runs/46904372475) |
+| CodeQL | Passed; reviewed alert dispositions listed below | [Run](https://github.com/rishi-banerjee1/prompt-control-plane/actions/runs/46904372765) |
+| Release publisher and published MCP workflows | Passed | [Run](https://github.com/rishi-banerjee1/prompt-control-plane/actions/runs/46904790604) |
+| GitHub release | 5.4.6 tarball and MCP bundle published | [Release](https://github.com/rishi-banerjee1/prompt-control-plane/releases/tag/v5.4.6) |
+| Official MCP Registry | 5.4.6 active; checksum agrees with source and release | [Registry version](https://registry.modelcontextprotocol.io/v0.1/servers/io.github.rishi-banerjee1%2Fpcp-engine/versions/5.4.6) |
+| Marketplace | Release and README references agree with 5.4.6 | Engine and website public-surface scripts passed |
+| Website CI | Eight tests, tooling audit and release-surface checks passed | [Run](https://github.com/rishi-banerjee1/pcp-website-docs/actions/runs/46906415821) |
+| Website deployment | Production updated | [Deployment](https://96ab2e91.getpcp.pages.dev), [production console](https://getpcp.site/admin) |
+
+Published MCP SHA-256: `4babc18ec4afc997586d3331495e704494cac5e48dfdfbb457fce99c3b36b4e5`.
+
+The published verifier compared 37 runtime JavaScript files with the release tag, initialized a real stdio client, discovered all 20 tools, and passed configured-target, optimize, persisted multi-turn refinement, threshold-zero, list-session and export-session checks. Its data directory was temporary and removed after verification.
+
+Live browser checks on production passed: no paid gate; optimizer and policy command generation; audit toggle; lock/unlock command generation using a synthetic passphrase; zero-day session dry-run command; 200-character rule acceptance; 201-character and duplicate-ID rejection; reload persistence; actual JSON download and validation by the engine schema; rule removal; verification of a real engine-generated audit line; detection of a tampered entry; outcome filtering; and rejection of malformed line 2 with hidden stale results. Browser error logs were empty after these checks. Synthetic rules and downloads were removed.
+
+Native JavaScript validation alerts initially stalled the browser-control transport. They were replaced with accessible inline feedback and the rejection workflows were retested successfully; this is resolved, not an outstanding product blocker.
+
+The original 5.4.5 publication run failed its checksum gate. Its release notes and website history explicitly mark it superseded. The final 5.4.6 run passed the new pre-publication checksum gate and all post-publication checks. No tag or registry version was rewritten.
 
 ## External exclusions and limits
 
 - npm remains 5.3.3, explicitly excluded. Publishing requires the unavailable package-owning account; no claim of npm version parity is made.
 - The earlier GitHub MCP Registry onboarding discussion was closed as the wrong submission forum. GitHub publication instructions require a separate inclusion request; no third-party message was sent. Catalog inclusion is unconfirmed. The official MCP Registry is a separate verified distribution channel.
-- CodeQL alert 36 was corrected by requiring an explicit validated version and constant URL construction. Alert 37 records a scoped mitigation for the intentional download to an exclusive private temporary file, after checksum verification against immutable release metadata. No production rule is disabled.
+- CodeQL alert 36 was corrected by requiring an explicit validated version and constant URL construction. Alerts 37 and 38 record a scoped mitigation for the intentional download to an exclusive private temporary file, after checksum verification against immutable release metadata. No production rule is disabled.
 - CodeQL alert 35 is an intentional catastrophic-regex timeout fixture, dismissed as used in tests; production scanning remains enabled.
 - Hash chaining cannot prove that a trailing suffix was deleted without a separately trusted checkpoint. Documentation states this limitation.
-- Cross-platform CI runs Linux on Node 20/22. The release is not claimed to have been interactively tested in every MCP desktop client or operating system.
+- CI runs Linux on Node 20/22. The release is not claimed to have been interactively tested in every MCP desktop client or operating system.
