@@ -115,7 +115,7 @@ The original 5.4.5 publication run failed its checksum gate. Its release notes a
 ## External exclusions and limits
 
 - npm remains 5.3.3, explicitly excluded. Publishing requires the unavailable package-owning account; no claim of npm version parity is made.
-- The earlier GitHub MCP Registry onboarding discussion was closed as the wrong submission forum. GitHub publication instructions direct maintainers to email partnerships@github.com. The [5.4.6 request and verification packet](GITHUB_MCP_CATALOG_REQUEST.md) is prepared; no third-party message was sent. Catalog inclusion is unconfirmed. The official MCP Registry is a separate verified distribution channel.
+- The earlier GitHub MCP Registry onboarding discussion was closed as the wrong submission forum. GitHub publication instructions direct maintainers to email partnerships@github.com. The [5.4.6 request and verification packet](GITHUB_MCP_CATALOG_REQUEST.md) was sent by the maintainer, as confirmed in chat. No GitHub acknowledgment or listing has been verified. Catalog inclusion is unconfirmed. The official MCP Registry is a separate verified distribution channel.
 - CodeQL alert 36 was corrected by requiring an explicit validated version and constant URL construction. Alerts 37 and 38 record a scoped mitigation for the intentional download to an exclusive private temporary file, after checksum verification against immutable release metadata. No production rule is disabled.
 - CodeQL alert 35 is an intentional catastrophic-regex timeout fixture, dismissed as used in tests; production scanning remains enabled.
 - Hash chaining cannot prove that a trailing suffix was deleted without a separately trusted checkpoint. Documentation states this limitation.

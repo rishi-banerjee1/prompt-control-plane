@@ -1,6 +1,6 @@
 # GitHub MCP catalog inclusion request: PCP 5.4.6
 
-Status: prepared, not sent. GitHub catalog inclusion is unconfirmed. The official MCP Registry already lists 5.4.6 as active. npm publication is excluded from this request.
+Status: sent by the maintainer, confirmed in chat on 2026-12-02. Delivery and receipt have not been independently verified. GitHub catalog inclusion is unconfirmed. The official MCP Registry already lists 5.4.6 as active. npm publication is excluded from this request.
 
 ## Where and how to submit
 
@@ -8,7 +8,7 @@ Send the email below to **partnerships@github.com** from a maintainer-controlled
 
 The earlier [onboarding discussion](https://github.com/github/github-mcp-server/discussions/3934) was closed as the wrong forum. Do not reopen it or file a product bug as an inclusion request. Official Registry publication and GitHub catalog approval are separate steps; there is no confirmed approval or turnaround date.
 
-## Ready-to-send email
+## Submitted request text
 
 **To:** partnerships@github.com  
 **Subject:** MCP Registry inclusion request: Prompt Control Plane 5.4.6 (io.github.rishi-banerjee1/pcp-engine)
@@ -71,4 +71,4 @@ shasum -a 256 pcp-engine-v5.4.6.mcpb
 
 For a compatible MCPB host, install the verified bundle using that host’s extension installer. For other stdio hosts, use the version-pinned GitHub tarball configuration in the [developer reference](https://getpcp.site/docs.html#getting-started). Restart the host, confirm the server initializes and exposes 20 tools, then call `pre_flight` with a synthetic prompt. Installing a server alone does not enforce checks on every host prompt; configure the desired tool, hook, application, or CI workflow explicitly.
 
-After sending, record the actual send date and any reply in the project checkpoint. Keep public status as inclusion unconfirmed until a GitHub listing URL is verified. Approval, catalog availability, and downstream refresh timing are external to this repository. Future requests must reverify their own version and checksums; this packet is intentionally pinned to 5.4.6.
+Submission was confirmed by the maintainer in chat. Record any GitHub reply and verified catalog URL in the project checkpoint. Keep public status as inclusion unconfirmed until a GitHub listing URL is verified. Approval, catalog availability, and downstream refresh timing are external to this repository. Future requests must reverify their own version and checksums; this packet is intentionally pinned to 5.4.6.
