@@ -252,11 +252,6 @@ function applyOverrides(tier, budgetSensitivity, latencySensitivity, contextToke
         current = 'mid';
         decisionPath.push('latency_override=downgrade_top→mid');
     }
-    // Small context + simple_factual → force small even if risk is elevated
-    if (contextTokens < 2000 && complexity === 'simple_factual' && current !== 'small') {
-        decisionPath.push(`context_override=force_small (contextTokens=${contextTokens})`);
-        current = 'small';
-    }
     if (current !== tier) {
         decisionPath.push(`final_tier=${current}`);
     }

@@ -10,7 +10,7 @@ import { classifyComplexity } from './analyzer.js';
 import { customRules } from './customRules.js';
 import { runRules, computeRiskScoreWithCustomRules, calculateBuiltInRuleSetHash, RULES_VERSION } from './rules.js';
 // ─── Constants ────────────────────────────────────────────────────────────────
-const DEFAULT_DATA_DIR = path.join(homedir(), '.prompt-control-plane', 'sessions');
+const DEFAULT_DATA_DIR = path.join(process.env.PCP_DATA_DIR ? path.resolve(process.env.PCP_DATA_DIR) : path.join(homedir(), '.prompt-control-plane'), 'sessions');
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 function sha256(content) {
     return createHash('sha256').update(content).digest('hex');

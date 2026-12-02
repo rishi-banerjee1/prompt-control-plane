@@ -1,6 +1,6 @@
 // tools/admin.ts — Configuration/governance tools:
 // configure_optimizer (FREE), get_usage (FREE), set_license (FREE),
-// license_status (FREE), save_custom_rules (FREE, tier-gated).
+// license_status (FREE), save_custom_rules (included).
 
 import { z } from 'zod';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
@@ -12,7 +12,6 @@ import type {
 import { PLAN_LIMITS } from '../types.js';
 import {
   jsonResponse, errorResponse, buildCtx, log, sanitizeLimits,
-  ENTERPRISE_PURCHASE_URL,
 } from './helpers.js';
 
 export function registerAdminTools(
@@ -236,7 +235,7 @@ export function registerAdminTools(
 
   server.tool(
     'get_usage',
-    'Get current usage count, limits, remaining quota, and tier information.',
+    'Get local usage counters and request-throttle diagnostics. Legacy tier fields do not restrict features.',
     {},
     async () => {
       const ctx = await buildCtx(storage, rateLimiter);
@@ -254,7 +253,7 @@ export function registerAdminTools(
         return jsonResponse({
           request_id: requestId,
           total_optimizations: usage.total_optimizations,
-          limits,
+          limits: sanitizeLimits(limits),
           remaining,
           tier: usage.tier,
           enforcement: null,
@@ -278,7 +277,7 @@ export function registerAdminTools(
 
   server.tool(
     'set_license',
-    'Read legacy license metadata. No license key is required; all PCP features are available under Apache-2.0.',
+    'Store validated legacy license metadata for compatibility. All features are available without a key under Apache-2.0.',
     {
       license_key: z.string().min(10).max(2048).describe('License key string (starts with pcp_)'),
     },
@@ -295,9 +294,8 @@ export function registerAdminTools(
             request_id: requestId,
             error: 'invalid_license',
             message: result.error === 'expired'
-              ? 'License key has expired. Please renew your subscription.'
+              ? 'Legacy license key has expired. All features remain available without a key.'
               : `License key is invalid: ${result.error}`,
-            enterprise_purchase_url: ENTERPRISE_PURCHASE_URL,
           });
         }
 
@@ -353,7 +351,7 @@ export function registerAdminTools(
 
   server.tool(
     'license_status',
-    'Check current license status, tier, and expiry. Returns purchase link if no license is active.',
+    'Inspect legacy license metadata for compatibility. No license or subscription is required.',
     {},
     async () => {
       const ctx = await buildCtx(storage, rateLimiter);
@@ -369,7 +367,6 @@ export function registerAdminTools(
             has_license: false,
             tier: 'free',
             limits: sanitizeLimits(PLAN_LIMITS.free),
-            enterprise_purchase_url: ENTERPRISE_PURCHASE_URL,
           });
         }
 
@@ -384,9 +381,8 @@ export function registerAdminTools(
           license_id: license.license_id,
           expires_at: license.expires_at,
           activated_at: license.activated_at,
-          limits,
+          limits: sanitizeLimits(limits),
           ...(license.validation_error && { validation_error: license.validation_error }),
-          ...(!license.valid && { enterprise_purchase_url: ENTERPRISE_PURCHASE_URL }),
         });
       } catch (err) {
         log.error(requestId, 'license_status failed:', err instanceof Error ? err.message : String(err));
@@ -399,7 +395,7 @@ export function registerAdminTools(
     },
   );
 
-  // ─── Tool 20: save_custom_rules (FREE but tier-gated, v4.1) ────────────
+  // ─── Tool 20: save_custom_rules (included) ────────────
 
   server.tool(
     'save_custom_rules',

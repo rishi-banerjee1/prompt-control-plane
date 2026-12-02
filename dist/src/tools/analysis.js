@@ -36,11 +36,13 @@ export function registerAnalysisTools(server, storage, rateLimiter, engineVersio
                     message: `Cannot approve: ${session.intent_spec.blocking_questions.length} blocking question(s) remain. Use refine_prompt first.`,
                 });
             }
-            // Policy enforcement gate (v3.3.0) — Enterprise only (v4.0.0)
+            // Policy enforcement gate
             if (ctx.config.policy_mode === 'enforce') {
                 const { evaluatePolicyViolations, checkRiskThreshold } = await import('../policy.js');
                 // Check BLOCKING violations
                 const policyRuleResults = runRules(session.raw_prompt, session.context, session.intent_spec.task_type);
+                const { riskScore: riskScoreResult, customRuleMatches } = await computeRiskScoreWithCustomRules(policyRuleResults, session.raw_prompt, session.intent_spec.task_type);
+                policyRuleResults.push(...customRuleMatches.map(match => ({ rule_name: match.rule_id, severity: match.severity === 'BLOCKING' ? 'blocking' : 'non_blocking', triggered: match.matched, message: match.description })));
                 const violations = evaluatePolicyViolations(policyRuleResults, ctx.config);
                 if (violations.length > 0) {
                     if (ctx.config.audit_log) {
@@ -65,7 +67,6 @@ export function registerAnalysisTools(server, storage, rateLimiter, engineVersio
                     });
                 }
                 // Check risk threshold
-                const { riskScore: riskScoreResult } = await computeRiskScoreWithCustomRules(policyRuleResults, session.raw_prompt, session.intent_spec.task_type);
                 const riskCheck = checkRiskThreshold(riskScoreResult.score, ctx.config.strictness);
                 if (riskCheck.exceeded) {
                     if (ctx.config.audit_log) {
@@ -226,7 +227,7 @@ export function registerAnalysisTools(server, storage, rateLimiter, engineVersio
             const taskType = detectTaskType(prompt);
             // Complexity classification
             const complexityResult = classifyComplexity(prompt, context);
-            // Risk scoring (custom rules: enterprise only — v4.0.0)
+            // Risk scoring including custom rules
             const ruleResults = runRules(prompt, context, taskType);
             const { riskScore } = await computeRiskScoreWithCustomRules(ruleResults, prompt, taskType);
             // Suggested profile (G5: deterministic mapping)
@@ -313,7 +314,7 @@ export function registerAnalysisTools(server, storage, rateLimiter, engineVersio
                 resolvedTaskType = 'other';
             if (!resolvedComplexity)
                 resolvedComplexity = 'analytical';
-            // Risk scoring (custom rules: enterprise only — v4.0.0)
+            // Risk scoring including custom rules
             const contextTokens = estimateTokens((prompt || '') + (context || ''));
             const ruleResults = prompt ? runRules(prompt, context, resolvedTaskType) : [];
             const { riskScore: riskScoreResult } = await computeRiskScoreWithCustomRules(ruleResults, prompt || '', resolvedTaskType);

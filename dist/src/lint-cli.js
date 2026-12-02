@@ -1041,7 +1041,7 @@ async function handleHookCommand(rawArgs) {
             }
             catch (err) {
                 // Preserve existing settings when the JSON is corrupt. Ask the user to repair it first.
-                if (err && typeof err === 'object' && 'code' in err && err.code !== 'ENOENT') {
+                if (!(err && typeof err === 'object' && 'code' in err && err.code === 'ENOENT')) {
                     throw new Error(`Refusing to overwrite invalid settings file: ${settingsPath}`);
                 }
             }
@@ -1107,7 +1107,7 @@ async function handleHookCommand(rawArgs) {
                 }
             }
             catch (err) {
-                if (err && typeof err === 'object' && 'code' in err && err.code !== 'ENOENT') { /* ignore other errors */ }
+                if (!(err && typeof err === 'object' && 'code' in err && err.code === 'ENOENT')) { /* ignore other errors */ }
             }
             if (isJson) {
                 writeJson(envelope('hook', {

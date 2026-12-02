@@ -43,18 +43,18 @@ Select a screenshot to enlarge it, or [try the governance console](https://getpc
 Requires Node.js 20 or later.
 
 ```sh
-npm install -g https://github.com/rishi-banerjee1/prompt-control-plane/releases/download/v5.4.4/pcp-engine-5.4.4.tgz
+npm install -g https://github.com/rishi-banerjee1/prompt-control-plane/releases/download/v5.4.5/pcp-engine-5.4.5.tgz
 pcp optimize "Review the auth module and preserve its public API." --json
 ```
 
 For a prompt stored in your repository, run `pcp optimize --file prompts/review-auth.md --json`.
 
-The GitHub release is Apache-2.0. GitHub and the official MCP Registry are current at 5.4.4; npm remains at 5.3.3 until its separate package release. Check the [getpcp.site changelog](https://getpcp.site/changelog.html) or [GitHub Releases](https://github.com/rishi-banerjee1/prompt-control-plane/releases) for version updates.
+The GitHub release is Apache-2.0. GitHub and the official MCP Registry are current at 5.4.5; npm remains at 5.3.3 until its separate package release. Check the [getpcp.site changelog](https://getpcp.site/changelog.html) or [GitHub Releases](https://github.com/rishi-banerjee1/prompt-control-plane/releases) for version updates.
 
 ## Use the GitHub Action
 
 ```yaml
-- uses: rishi-banerjee1/prompt-control-plane@v5.4.4
+- uses: rishi-banerjee1/prompt-control-plane@v5.4.5
   with:
     subcommand: optimize
     files: "prompts/review-auth.md"
@@ -90,3 +90,5 @@ npm audit --audit-level=moderate
 - [Developer reference](https://getpcp.site/docs) for CLI commands, MCP client setup, GitHub Actions, and the Node.js API.
 - Security reports: [Security advisories](https://github.com/rishi-banerjee1/prompt-control-plane/security/advisories)
 - License: [Apache-2.0](LICENSE)
+
+The audit closure report and verification evidence are maintained in [docs/AUDIT_CLOSURE.md](docs/AUDIT_CLOSURE.md).

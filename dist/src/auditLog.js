@@ -6,7 +6,9 @@ import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
 import { createHash } from 'node:crypto';
 // ─── Constants ────────────────────────────────────────────────────────────────
-const DEFAULT_DATA_DIR = path.join(process.env.HOME || process.env.USERPROFILE || '/tmp', '.prompt-control-plane');
+const DEFAULT_DATA_DIR = process.env.PCP_DATA_DIR
+    ? path.resolve(process.env.PCP_DATA_DIR)
+    : path.join(process.env.HOME || process.env.USERPROFILE || '/tmp', '.prompt-control-plane');
 const AUDIT_FILENAME = 'audit.log';
 const MAX_DETAILS_KEYS = 10;
 /** Well-known genesis hash — first entry chains from this. */

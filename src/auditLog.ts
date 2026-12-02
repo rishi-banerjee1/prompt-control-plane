@@ -10,10 +10,9 @@ import type { AuditEntry } from './types.js';
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
-const DEFAULT_DATA_DIR = path.join(
-  process.env.HOME || process.env.USERPROFILE || '/tmp',
-  '.prompt-control-plane',
-);
+const DEFAULT_DATA_DIR = process.env.PCP_DATA_DIR
+  ? path.resolve(process.env.PCP_DATA_DIR)
+  : path.join(process.env.HOME || process.env.USERPROFILE || '/tmp', '.prompt-control-plane');
 
 const AUDIT_FILENAME = 'audit.log';
 const MAX_DETAILS_KEYS = 10;

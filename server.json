@@ -7,12 +7,12 @@
     "url": "https://github.com/rishi-banerjee1/prompt-control-plane",
     "source": "github"
   },
-  "version": "5.4.4",
+  "version": "5.4.5",
   "packages": [
     {
       "registryType": "mcpb",
-      "identifier": "https://github.com/rishi-banerjee1/prompt-control-plane/releases/download/v5.4.4/pcp-engine-v5.4.4.mcpb",
-      "fileSha256": "7ecfc4d0a6ff192ef997cc1a4a310dfae8e2337b04ab371ce73b77103c2d0240",
+      "identifier": "https://github.com/rishi-banerjee1/prompt-control-plane/releases/download/v5.4.5/pcp-engine-v5.4.5.mcpb",
+      "fileSha256": "5e49bef94e5bb5612a6a031a15665ae018c3b8872388abd8f2e83a7b0890052a",
       "transport": {
         "type": "stdio"
       }

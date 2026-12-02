@@ -822,6 +822,7 @@ export function compressContext(context, intent, config) {
         compressedTokens: pipelineResult.compressedTokens,
         heuristics_applied: pipelineResult.heuristics_applied,
         mode: pipelineResult.mode,
+        warnings: pipelineResult.warnings,
     };
 }
 //# sourceMappingURL=compiler.js.map

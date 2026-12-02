@@ -7,7 +7,7 @@ const findings = [];
 const warnings = [];
 
 const sourceRoots = ['src'];
-const secretRoots = ['.', '.github', 'src', 'scripts', 'test'];
+const secretRoots = ['.'];
 const ignoredParts = new Set(['.git', 'node_modules', 'dist', 'out']);
 const ignoredSecretFiles = new Set(['package-lock.json']);
 const textExts = new Set(['.js', '.mjs', '.ts', '.tsx', '.json', '.md', '.yml', '.yaml', '.sh']);

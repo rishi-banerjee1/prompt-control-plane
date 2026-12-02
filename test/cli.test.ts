@@ -10,6 +10,10 @@ import { fileURLToPath } from 'node:url';
 import { mkdtempSync, writeFileSync, mkdirSync, rmSync, readFileSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 
+const cliDataDir = mkdtempSync(join(tmpdir(), 'pcp-cli-isolated-'));
+process.env.PCP_DATA_DIR = cliDataDir;
+after(() => rmSync(cliDataDir, {recursive:true,force:true}));
+
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(__dirname, '..', '..');
 const BIN = resolve(ROOT, 'bin', 'pcp.js');

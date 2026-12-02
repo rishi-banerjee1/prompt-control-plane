@@ -1,11 +1,17 @@
 // test/lint-cli.test.ts — CLI tests for prompt-lint.
 // CRITICAL: All tests spawn `node bin/lint.js` as a child process to test real exit codes.
 
-import { describe, it } from 'node:test';
+import { describe, it, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, execSync } from 'node:child_process';
 import { resolve, dirname } from 'node:path';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
+
+const cliDataDir = mkdtempSync(resolve(tmpdir(), 'pcp-lint-isolated-'));
+process.env.PCP_DATA_DIR = cliDataDir;
+after(() => rmSync(cliDataDir, {recursive:true,force:true}));
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 // After compilation, __dirname = dist/test/. bin/ and test/fixtures/ live at repo root.

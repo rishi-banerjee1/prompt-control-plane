@@ -1,5 +1,15 @@
 # Changelog
 
+## [5.4.5] - 2026-12-02
+
+- Close audit coverage gaps with process-level, handler, generated-hook, Action-shell, and storage regressions.
+- Persist refinement answers, enforce custom blocking rules in MCP handlers, preserve corrupt hook settings, and return compression warnings.
+- Honor PCP_DATA_DIR consistently across storage, session history, custom rules, and audit logs.
+- Remove the unreachable routing override and redundant SAST traversal.
+- Remove obsolete paid-license console controls and renewal prompts; retain legacy API metadata for compatibility.
+- Verify published MCP bundle provenance, a real stdio handshake, and multi-turn workflows after release publication.
+- npm publication remains explicitly excluded; npm stays at 5.3.3.
+
 ## [5.4.4] - 2026-11-30
 
 - Fix all audited deterministic-analysis, configuration-lock, session-storage, multi-turn refinement, governance, and scoring defects.

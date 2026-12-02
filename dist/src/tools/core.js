@@ -50,11 +50,13 @@ export function registerCoreTools(server, storage, rateLimiter, engineVersion) {
             if (storageHealth === 'degraded') {
                 log.warn(requestId, 'Storage degraded — proceeding with fail-open (Phase A)');
             }
-            // Policy enforcement gate (v3.3.0) — Enterprise only (v4.0.0)
+            // Policy enforcement gate
             if (ctx.config.policy_mode === 'enforce') {
                 const { evaluatePolicyViolations, checkRiskThreshold } = await import('../policy.js');
                 const taskType = detectTaskType(raw_prompt);
                 const policyRuleResults = runRules(raw_prompt, context, taskType);
+                const { riskScore, customRuleMatches } = await computeRiskScoreWithCustomRules(policyRuleResults, raw_prompt, taskType);
+                policyRuleResults.push(...customRuleMatches.map(match => ({ rule_name: match.rule_id, severity: match.severity === 'BLOCKING' ? 'blocking' : 'non_blocking', triggered: match.matched, message: match.description })));
                 const violations = evaluatePolicyViolations(policyRuleResults, ctx.config);
                 if (violations.length > 0) {
                     // Audit blocked attempt
@@ -78,7 +80,6 @@ export function registerCoreTools(server, storage, rateLimiter, engineVersion) {
                         violations,
                     });
                 }
-                const { riskScore } = await computeRiskScoreWithCustomRules(policyRuleResults, raw_prompt, taskType);
                 const riskCheck = checkRiskThreshold(riskScore.score, ctx.config.strictness);
                 if (riskCheck.exceeded) {
                     if (ctx.config.audit_log) {
@@ -158,7 +159,7 @@ export function registerCoreTools(server, storage, rateLimiter, engineVersion) {
                         task_type: intentSpec.task_type,
                         blocking_questions: intentSpec.blocking_questions.map(q => q.question),
                         cost_savings_usd: costEstimate.costs.length > 1
-                            ? Math.max(0, costEstimate.costs[costEstimate.costs.length - 1].total_cost_usd - costEstimate.costs[0].total_cost_usd)
+                            ? Math.max(...costEstimate.costs.map(cost => cost.total_cost_usd)) - Math.min(...costEstimate.costs.map(cost => cost.total_cost_usd))
                             : 0,
                     });
                 }
@@ -210,7 +211,7 @@ export function registerCoreTools(server, storage, rateLimiter, engineVersion) {
                 const isRateLimit = enforcement.enforcement === 'rate';
                 return jsonResponse({
                     request_id: requestId,
-                    error: isRateLimit ? 'rate_limited' : 'free_tier_limit_reached',
+                    error: 'rate_limited',
                     enforcement: enforcement.enforcement,
                     remaining: enforcement.remaining,
                     limits: enforcement.limits,
@@ -271,6 +272,7 @@ export function registerCoreTools(server, storage, rateLimiter, engineVersion) {
                 cost_estimate: costEstimate,
                 target: outputTarget,
                 state,
+                answers: session.answers,
                 refinement_edits: refinementEdits,
             });
             const preview = {
@@ -345,7 +347,7 @@ export function registerCoreTools(server, storage, rateLimiter, engineVersion) {
                 const isRateLimit = enforcement.enforcement === 'rate';
                 return jsonResponse({
                     request_id: requestId,
-                    error: isRateLimit ? 'rate_limited' : 'free_tier_limit_reached',
+                    error: 'rate_limited',
                     enforcement: enforcement.enforcement,
                     remaining: enforcement.remaining,
                     limits: enforcement.limits,
@@ -362,9 +364,10 @@ export function registerCoreTools(server, storage, rateLimiter, engineVersion) {
             const taskType = detectTaskType(prompt);
             // 2. Complexity classification
             const complexityResult = classifyComplexity(prompt, context);
-            // 3. Risk scoring (custom rules: enterprise only — v4.0.0)
+            // 3. Risk scoring including custom rules
             const ruleResults = runRules(prompt, context, taskType);
-            const { riskScore: riskScoreResult } = await computeRiskScoreWithCustomRules(ruleResults, prompt, taskType);
+            const { riskScore: riskScoreResult, customRuleMatches } = await computeRiskScoreWithCustomRules(ruleResults, prompt, taskType);
+            ruleResults.push(...customRuleMatches.map(match => ({ rule_name: match.rule_id, severity: match.severity === 'BLOCKING' ? 'blocking' : 'non_blocking', triggered: match.matched, message: match.description })));
             const blockingQuestions = extractBlockingQuestions(ruleResults);
             const warnings = ruleResults
                 .filter(r => r.triggered && r.severity === 'non_blocking')

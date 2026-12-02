@@ -8,7 +8,9 @@ import { log } from '../logger.js';
 import { PLAN_LIMITS } from '../types.js';
 import { DEFAULT_CONFIG, DEFAULT_USAGE, DEFAULT_STATS } from './interface.js';
 // ─── Constants ────────────────────────────────────────────────────────────────
-const DEFAULT_DATA_DIR = path.join(process.env.HOME || process.env.USERPROFILE || '/tmp', '.prompt-control-plane');
+const DEFAULT_DATA_DIR = process.env.PCP_DATA_DIR
+    ? path.resolve(process.env.PCP_DATA_DIR)
+    : path.join(process.env.HOME || process.env.USERPROFILE || '/tmp', '.prompt-control-plane');
 const SESSION_TTL_MS = 30 * 60 * 1000; // 30 minutes
 const MAX_JSON_BYTES = 1_048_576; // 1MB — defensive stringify cap
 // ─── Static Helpers ──────────────────────────────────────────────────────────

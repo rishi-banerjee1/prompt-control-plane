@@ -1,6 +1,6 @@
 {
   "name": "pcp-engine",
-  "version": "5.4.4",
+  "version": "5.4.5",
   "type": "module",
   "description": "Deterministic prompt governance before inference. Analyze, score, apply policy, and compile prompts without LLM calls.",
   "main": "dist/src/api.js",

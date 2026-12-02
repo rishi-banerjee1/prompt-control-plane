@@ -912,6 +912,7 @@ export function compressContext(context: string): {
   compressedTokens: number;
   heuristics_applied: string[];
   mode: string;
+  warnings: string[];
 };
 
 export function compressContext(
@@ -924,6 +925,7 @@ export function compressContext(
   compressedTokens: number;
   heuristics_applied: string[];
   mode: string;
+  warnings: string[];
 };
 
 export function compressContext(
@@ -936,6 +938,7 @@ export function compressContext(
   compressedTokens: number;
   heuristics_applied: string[];
   mode: string;
+  warnings: string[];
 };
 
 export function compressContext(
@@ -948,6 +951,7 @@ export function compressContext(
   compressedTokens: number;
   heuristics_applied: string[];
   mode: string;
+  warnings: string[];
 };
 
 export function compressContext(
@@ -961,6 +965,7 @@ export function compressContext(
   compressedTokens: number;
   heuristics_applied: string[];
   mode: string;
+  warnings: string[];
 };
 
 /**
@@ -985,6 +990,7 @@ export function compressContext(
   compressedTokens: number;
   heuristics_applied: string[];
   mode: string;
+  warnings: string[];
 } {
   // ─── Overload detection ──────────────────────────────────────────────────
   let resolvedIntent: string = '';
@@ -1038,5 +1044,6 @@ export function compressContext(
     compressedTokens: pipelineResult.compressedTokens,
     heuristics_applied: pipelineResult.heuristics_applied,
     mode: pipelineResult.mode,
+    warnings: pipelineResult.warnings,
   };
 }

@@ -23,8 +23,7 @@ import type {
 // ─── Constants ────────────────────────────────────────────────────────────────
 
 const DEFAULT_DATA_DIR = path.join(
-  homedir(),
-  '.prompt-control-plane',
+  process.env.PCP_DATA_DIR ? path.resolve(process.env.PCP_DATA_DIR) : path.join(homedir(), '.prompt-control-plane'),
   'sessions',
 );
 

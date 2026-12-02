@@ -1096,7 +1096,7 @@ async function handleHookCommand(rawArgs: string[]): Promise<void> {
         settings = JSON.parse(readFileSync(settingsPath, 'utf-8'));
       } catch (err: unknown) {
         // Preserve existing settings when the JSON is corrupt. Ask the user to repair it first.
-        if (err && typeof err === 'object' && 'code' in err && (err as {code: string}).code !== 'ENOENT') {
+        if (!(err && typeof err === 'object' && 'code' in err && (err as {code: string}).code === 'ENOENT')) {
           throw new Error(`Refusing to overwrite invalid settings file: ${settingsPath}`);
         }
       }
@@ -1160,7 +1160,7 @@ async function handleHookCommand(rawArgs: string[]): Promise<void> {
           removed = true;
         }
       } catch (err: unknown) {
-        if (err && typeof err === 'object' && 'code' in err && (err as {code: string}).code !== 'ENOENT') { /* ignore other errors */ }
+        if (!(err && typeof err === 'object' && 'code' in err && (err as {code: string}).code === 'ENOENT')) { /* ignore other errors */ }
       }
 
       if (isJson) {

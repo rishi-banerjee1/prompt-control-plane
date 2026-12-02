@@ -18,6 +18,7 @@ export declare function compressContext(context: string): {
     compressedTokens: number;
     heuristics_applied: string[];
     mode: string;
+    warnings: string[];
 };
 export declare function compressContext(context: string, intent: string): {
     compressed: string;
@@ -26,6 +27,7 @@ export declare function compressContext(context: string, intent: string): {
     compressedTokens: number;
     heuristics_applied: string[];
     mode: string;
+    warnings: string[];
 };
 export declare function compressContext(context: string, intent: IntentSpec | string): {
     compressed: string;
@@ -34,6 +36,7 @@ export declare function compressContext(context: string, intent: IntentSpec | st
     compressedTokens: number;
     heuristics_applied: string[];
     mode: string;
+    warnings: string[];
 };
 export declare function compressContext(context: string, config: CompressionConfig): {
     compressed: string;
@@ -42,6 +45,7 @@ export declare function compressContext(context: string, config: CompressionConf
     compressedTokens: number;
     heuristics_applied: string[];
     mode: string;
+    warnings: string[];
 };
 export declare function compressContext(context: string, intent: IntentSpec | string | undefined, config?: CompressionConfig): {
     compressed: string;
@@ -50,4 +54,5 @@ export declare function compressContext(context: string, intent: IntentSpec | st
     compressedTokens: number;
     heuristics_applied: string[];
     mode: string;
+    warnings: string[];
 };

@@ -123,3 +123,8 @@ jobs:
           done
           echo "MCP Registry did not expose the expected active version $VERSION." >&2
           exit 1
+
+      - name: Verify published MCP workflows end to end
+        env:
+          VERSION: ${{ steps.release.outputs.version }}
+        run: node scripts/verify-published-mcp.mjs "$VERSION"
