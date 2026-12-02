@@ -88,7 +88,7 @@ New website regressions cover initial load with damaged local storage, optimizer
 
 Local engine suite: 878 tests passed across 168 suites. Focused additions: 25 audit-closure tests and one real stdio MCP test. Website checks: eight passed (four governance workflows and four HTML security regressions). Dependency audit: zero vulnerabilities. SAST: zero warnings. Obsolete simulated paid-tier tests were replaced by real handler tests; total suite counts reflect that replacement.
 
-Verified release source: `f6644e16441b4c0dba0baffdb5a3f46d20705af8` (`v5.4.6`). Website production source: `36952a6665e391b9fe15f2fb2d281cc265ecd193`.
+Verified release source: `f6644e16441b4c0dba0baffdb5a3f46d20705af8` (`v5.4.6`). Website source for the runtime/browser verification below: `36952a6665e391b9fe15f2fb2d281cc265ecd193` (before the documentation follow-up).
 
 | Surface | Result | Evidence |
 |---|---|---|
@@ -115,8 +115,12 @@ The original 5.4.5 publication run failed its checksum gate. Its release notes a
 ## External exclusions and limits
 
 - npm remains 5.3.3, explicitly excluded. Publishing requires the unavailable package-owning account; no claim of npm version parity is made.
-- The earlier GitHub MCP Registry onboarding discussion was closed as the wrong submission forum. GitHub publication instructions require a separate inclusion request; no third-party message was sent. Catalog inclusion is unconfirmed. The official MCP Registry is a separate verified distribution channel.
+- The earlier GitHub MCP Registry onboarding discussion was closed as the wrong submission forum. GitHub publication instructions direct maintainers to email partnerships@github.com. The [5.4.6 request and verification packet](GITHUB_MCP_CATALOG_REQUEST.md) is prepared; no third-party message was sent. Catalog inclusion is unconfirmed. The official MCP Registry is a separate verified distribution channel.
 - CodeQL alert 36 was corrected by requiring an explicit validated version and constant URL construction. Alerts 37 and 38 record a scoped mitigation for the intentional download to an exclusive private temporary file, after checksum verification against immutable release metadata. No production rule is disabled.
 - CodeQL alert 35 is an intentional catastrophic-regex timeout fixture, dismissed as used in tests; production scanning remains enabled.
 - Hash chaining cannot prove that a trailing suffix was deleted without a separately trusted checkpoint. Documentation states this limitation.
 - CI runs Linux on Node 20/22. The release is not claimed to have been interactively tested in every MCP desktop client or operating system.
+
+## Documentation follow-up
+
+The 5.4.6 catalog request now includes the official submission route, package identity, runtime/auth/data handling, immutable release metadata, checksum, CI and published-bundle evidence, and explicit npm exclusion. Developer documentation adds MCPB installation, version-pinned stdio setup for VS Code, release verification, distribution status, PCP_DATA_DIR isolation, and corrected storage-health semantics. The follow-up also refreshes stale JSON-LD CSP hashes for the homepage and comparison page, and makes the existing HTML/CSP scanner mandatory in website CI. Local verification passed: eight website tests, HTML/CSP scan with zero warnings, and both repositories’ public release-surface checks. Added gates check the current MCPB URL/checksum and submission packet links. No v5.4.6 artifact or runtime behavior was changed.

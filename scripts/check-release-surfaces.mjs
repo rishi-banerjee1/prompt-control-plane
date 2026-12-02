@@ -33,6 +33,9 @@ assert.ok(readme.includes('pass/fail gate across prompt files'), 'README must di
 assert.ok(readme.includes('does not evaluate model outputs'), 'README must define PCP scope accurately');
 assert.ok(readme.includes('subcommand: optimize'), 'README Action example must lead with optimize');
 
+assert.ok(readme.includes('docs/GITHUB_MCP_CATALOG_REQUEST.md'), 'README must link to the catalog submission packet');
+await access(new URL('../docs/GITHUB_MCP_CATALOG_REQUEST.md', import.meta.url));
+
 const actionDescription = actionYaml.match(/^description:\s*'([^']*)'/m)?.[1]?.trim();
 assert.ok(actionDescription, 'action.yml must have a single quoted description');
 assert.ok(actionDescription.length <= 125, 'Marketplace Action description must fit GitHub’s 125-character limit');
@@ -77,7 +80,7 @@ assert.match(publishedTag, /^v\d+\.\d+\.\d+$/);
 assert.equal(marketplace.releaseData.latestRelease?.tagName, publishedTag, 'Marketplace must match the latest published GitHub release');
 assert.ok(marketplace.readmeHtml.includes('subcommand: optimize'), 'Marketplace README must position optimize as the primary Action command');
 assert.ok(marketplace.readmeHtml.includes('href="https://registry.modelcontextprotocol.io/v0.1/servers/io.github.rishi-banerjee1%2Fpcp-engine/versions/latest"'), 'Marketplace README must link to the active official MCP Registry listing');
-assert.ok(marketplace.readmeHtml.includes('not searchable in GitHub'), 'Marketplace README must disclose that GitHub MCP Registry curation is pending');
+assert.ok(marketplace.readmeHtml.includes('not searchable in GitHub'), 'Marketplace README must disclose that GitHub catalog inclusion is unconfirmed');
 if (registryIsCurrent) {
   assert.ok(marketplace.readmeHtml.includes(`@v${version}`), 'Marketplace README must show the current Action version');
   assert.ok(marketplace.readmeHtml.includes(`/releases/download/v${version}/pcp-engine-${version}.tgz`), 'Marketplace README must show the current source tarball');
