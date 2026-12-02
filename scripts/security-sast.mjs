@@ -101,19 +101,22 @@ function scanActionPins(file, text) {
 function scanActionRunInterpolation(file, text) {
   const lines = text.split('\n');
   let inRunBlock = false;
+  let runIndent = 0;
   for (let index = 0; index < lines.length; index += 1) {
     const line = lines[index];
-    if (/^\s{4}run:\s*\|\s*$/.test(line)) {
+    const runStart = line.match(/^(\s*)(?:- )?run:\s*\|\s*$/);
+    if (runStart) {
       inRunBlock = true;
+      runIndent = runStart[1].length;
       continue;
     }
-    if (inRunBlock && /^\s{4}\S/.test(line)) inRunBlock = false;
-    if (inRunBlock && /\$\{\{\s*(?:inputs\.|github\.action_ref)/.test(line)) {
+    if (inRunBlock && line.trim() && line.match(/^\s*/)[0].length <= runIndent) inRunBlock = false;
+    if (inRunBlock && /\$\{\{\s*(?:inputs\.|github\.action_ref|steps\.[\w-]+\.outputs\.)/.test(line)) {
       findings.push({
         rule: 'CI-INJECTION-001',
         file: relative(root, file),
         line: index + 1,
-        message: 'Action inputs and action_ref must enter shell scripts through env, not inline expressions',
+        message: 'Inputs, action_ref and step outputs must enter shell scripts through env, not inline expressions',
       });
     }
   }
@@ -184,7 +187,9 @@ for (const dir of secretRoots) {
 
 walk(join(root, '.github', 'workflows'), file => {
   if (!['.yml', '.yaml'].includes(extname(file))) return;
-  scanActionPins(file, readFileSync(file, 'utf8'));
+  const workflowText = readFileSync(file, 'utf8');
+  scanActionPins(file, workflowText);
+  scanActionRunInterpolation(file, workflowText);
 });
 scanActionPins(join(root, 'action.yml'), readFileSync(join(root, 'action.yml'), 'utf8'));
 const actionText = readFileSync(join(root, 'action.yml'), 'utf8');

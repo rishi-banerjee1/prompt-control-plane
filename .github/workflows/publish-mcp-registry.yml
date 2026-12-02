@@ -9,6 +9,11 @@ on:
         description: Existing GitHub release tag to package and publish
         required: true
         type: string
+      verify_only:
+        description: Verify existing immutable release assets without uploading or publishing
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: write
@@ -16,6 +21,7 @@ permissions:
 
 jobs:
   publish:
+    if: ${{ inputs.verify_only != true }}
     runs-on: ubuntu-latest
     steps:
       - name: Select release tag
@@ -42,11 +48,13 @@ jobs:
           cache: npm
 
       - name: Install and build PCP
+        env:
+          VERSION: ${{ steps.release.outputs.version }}
         run: |
           npm ci
           npm run build
           npm pack --ignore-scripts --pack-destination "$RUNNER_TEMP"
-          test "$(node -p 'require("./package.json").version')" = "${{ steps.release.outputs.version }}"
+          test "$(node -p 'require("./package.json").version')" = "$VERSION"
 
       - name: Prepare MCPB bundle
         env:
@@ -55,6 +63,17 @@ jobs:
           node scripts/prepare-mcpb.mjs "$VERSION" "$RUNNER_TEMP/pcp-mcpb" "$RUNNER_TEMP/pcp-engine-v${VERSION}.mcpb"
           npm exec --yes --package=@anthropic-ai/mcpb@2.1.2 -- mcpb validate "$RUNNER_TEMP/pcp-mcpb/manifest.json"
           npm exec --yes --package=@anthropic-ai/mcpb@2.1.2 -- mcpb info "$RUNNER_TEMP/pcp-engine-v${VERSION}.mcpb"
+
+      - name: Prepare registry metadata
+        id: metadata
+        env:
+          VERSION: ${{ steps.release.outputs.version }}
+        run: |
+          sha256="$(sha256sum "$RUNNER_TEMP/pcp-engine-v${VERSION}.mcpb" | cut -d ' ' -f 1)"
+          expected="$(node -p 'require("./server.json").packages[0].fileSha256')"
+          test "$sha256" = "$expected" || { echo "Built bundle checksum differs from committed metadata; refusing publication." >&2; exit 1; }
+          echo "sha256=$sha256" >> "$GITHUB_OUTPUT"
+          node scripts/create-mcp-registry-entry.mjs "$VERSION" "$sha256" "$GITHUB_REPOSITORY" "$RUNNER_TEMP/server.json"
 
       - name: Attach MCPB to the GitHub release
         env:
@@ -71,15 +90,6 @@ jobs:
             --repo "$GITHUB_REPOSITORY" --clobber
           gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' \
             | grep -Fx "pcp-engine-${VERSION}.tgz"
-
-      - name: Prepare registry metadata
-        id: metadata
-        env:
-          VERSION: ${{ steps.release.outputs.version }}
-        run: |
-          sha256="$(sha256sum "$RUNNER_TEMP/pcp-engine-v${VERSION}.mcpb" | cut -d ' ' -f 1)"
-          echo "sha256=$sha256" >> "$GITHUB_OUTPUT"
-          node scripts/create-mcp-registry-entry.mjs "$VERSION" "$sha256" "$GITHUB_REPOSITORY" "$RUNNER_TEMP/server.json"
 
       - name: Install pinned MCP registry publisher
         run: |
@@ -128,3 +138,24 @@ jobs:
         env:
           VERSION: ${{ steps.release.outputs.version }}
         run: node scripts/verify-published-mcp.mjs "$VERSION"
+
+  verify-existing:
+    if: ${{ inputs.verify_only == true }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: Verify existing published MCP workflows
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          VERSION="${TAG#v}"
+          node scripts/verify-published-mcp.mjs "$VERSION"

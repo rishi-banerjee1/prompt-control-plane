@@ -315,6 +315,25 @@ test('L20/L21: security claims are scoped and a nested secret is reported once',
   const fake=path.join(dir,'sast');mkdirSync(path.join(fake,'src'),{recursive:true});
   writeFileSync(path.join(fake,'action.yml'),readFileSync(path.join(root,'action.yml')));
   writeFileSync(path.join(fake,'src','probe.js'),`const synthetic='${'ghp_'+'x'.repeat(36)}';`);
+  mkdirSync(path.join(fake,'.github/workflows'),{recursive:true});
+  writeFileSync(path.join(fake,'.github/workflows/probe.yml'),'jobs:\n  probe:\n    steps:\n      - run: |\n          echo '+ '$' + '{{ inputs.files }}\n');
   const result=spawnSync(process.execPath,[path.join(root,'scripts/security-sast.mjs')],{cwd:fake,encoding:'utf8'});
+  assert.equal((result.stderr.match(/CI-INJECTION-001/g)||[]).length,1,result.stderr);
   assert.equal(result.status,1);assert.equal((result.stderr.match(/SECRET-GITHUB/g)||[]).length,1,result.stderr);
+});
+
+test('distribution: bundle excludes local developer caches and includes the compiled runtime',async()=>{
+  const cache=path.join(root,'node_modules','.cache','pcp-synthetic-closure-cache');
+  mkdirSync(cache,{recursive:true});writeFileSync(path.join(cache,'local-only.json'),'{"synthetic":true}');
+  try {
+    const version=JSON.parse(readFileSync(path.join(root,'package.json'),'utf8')).version;
+    const output=path.join(dir,'packaging.mcpb');
+    const result=spawnSync(process.execPath,['scripts/prepare-mcpb.mjs',version,path.join(dir,'packaging-stage'),output],{cwd:root,encoding:'utf8',timeout:30000,env:{...process.env,TZ:'Asia/Kolkata'}});
+    assert.equal(result.status,0,result.stdout+result.stderr);
+    const listing=spawnSync('unzip',['-Z1',output],{encoding:'utf8'});assert.equal(listing.status,0);
+    assert.ok(listing.stdout.includes('dist/src/index.js'));assert.ok(!listing.stdout.includes('node_modules/.cache/'));
+    const bytes=readFileSync(output);let position=bytes.readUInt32LE(bytes.length-22+16);let checked=0;
+    while(bytes.readUInt32LE(position)===0x02014b50){assert.equal(bytes.readUInt16LE(position+12),0,'ZIP timestamp must be midnight UTC');assert.equal(bytes.readUInt16LE(position+14),33);position+=46+bytes.readUInt16LE(position+28)+bytes.readUInt16LE(position+30)+bytes.readUInt16LE(position+32);checked++;}
+    assert.ok(checked>20);
+  } finally {rmSync(cache,{recursive:true,force:true});}
 });

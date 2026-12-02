@@ -26,6 +26,9 @@ cpSync(resolve(root, 'node_modules'), resolve(stage, 'node_modules'), {
   dereference: true,
 });
 
+// Local developer caches are not dependencies and must never enter release bundles.
+rmSync(resolve(stage, 'node_modules/.cache'), { recursive: true, force: true });
+
 const prune = spawnSync('npm', [
   'prune', '--omit=dev', '--ignore-scripts', '--no-audit', '--offline', '--prefix', stage,
 ], { cwd: root, stdio: 'inherit' });
@@ -68,7 +71,7 @@ collectFiles(stage);
 const zip = spawnSync('zip', [
   '-X', '-q', '-D', output,
   ...archiveFiles.sort(),
-], { cwd: stage, stdio: 'inherit' });
+], { cwd: stage, stdio: 'inherit', env: { ...process.env, TZ: 'UTC' } });
 if (zip.error) throw zip.error;
 if (zip.status !== 0) process.exit(zip.status ?? 1);
 console.log(`Created ${output}`);

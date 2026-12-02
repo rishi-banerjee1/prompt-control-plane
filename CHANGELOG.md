@@ -1,5 +1,13 @@
 # Changelog
 
+## [5.4.6] - 2026-12-02
+
+- Supersede the 5.4.5 packaging attempt with a reproducible archive and correct immutable release metadata.
+- Exclude local developer caches and normalize ZIP timestamps to UTC; test both conditions.
+- Require the built archive checksum to match committed metadata before uploading or publishing.
+- Verify the complete published artifact against committed metadata, then compare runtime files to the release tag before MCP execution.
+- Preserve all audited runtime fixes and open-source cleanup from 5.4.5. npm remains excluded at 5.3.3.
+
 ## [5.4.5] - 2026-12-02
 
 - Close audit coverage gaps with process-level, handler, generated-hook, Action-shell, and storage regressions.

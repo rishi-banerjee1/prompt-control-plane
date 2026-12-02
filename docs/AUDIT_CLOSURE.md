@@ -1,4 +1,4 @@
-# Audit closure: 5.4.5
+# Audit closure: 5.4.6
 
 Status: all local regression and security gates passed; public release verification in progress. This file is updated with final evidence after publication.
 
@@ -6,7 +6,7 @@ Scope: the findings in the Antigravity PCP audit, the later coverage review, the
 
 ## What changed after 5.4.4
 
-The additional regression tests disproved the earlier claim that 5.4.4 had complete coverage. They reproduced missing persisted refinement answers, incomplete custom BLOCKING-rule enforcement in MCP handlers, corrupt hook-settings overwrite, and compression warnings lost by the public API. These are corrected in 5.4.5.
+The additional regression tests disproved the earlier claim that 5.4.4 had complete coverage. They reproduced missing persisted refinement answers, incomplete custom BLOCKING-rule enforcement in MCP handlers, corrupt hook-settings overwrite, and compression warnings lost by the public API. These are corrected in 5.4.5 and included in 5.4.6.
 
 Published-bundle verification also exposed inconsistent PCP_DATA_DIR handling. Storage, session history, audit logging, and custom rules now use the same override. Real stdio and default-instance tests enforce that behavior. The initial 5.4.4 verification changed the local verification host's target and threshold; those were restored to the standard claude/60 settings and the identified synthetic session was removed. Subsequent checks use isolated temporary data.
 
@@ -14,13 +14,15 @@ The previously disputed context_override finding was valid: simple_factual selec
 
 The cross-spawn lockfile dependency was updated from 7.0.6 to 7.1.2 after a critical advisory appeared during verification. No npm package is published by this work.
 
+The 5.4.5 release attempt exposed packaging nondeterminism: local Wrangler cache files and host-timezone ZIP timestamps affected the precomputed checksum. No differing first-party runtime files were found. Version 5.4.6 supersedes that attempt without rewriting its immutable tag or registry version. Packaging excludes caches, forces UTC, and validates the built checksum against committed metadata before publication. A regression checks archive contents and timestamps from a non-UTC parent process.
+
 ## Evidence and interpretation
 
 - A passing suite is evidence for its assertions, not proof that every possible input is correct.
 - Handler regressions parse the registered Zod schemas before invoking real handlers with disk storage.
 - Cross-process logging tests use four independent Node processes and verify all 48 entries in one chain.
 - Action tests execute the actual composite shell with a controlled local installer fixture. They cover local checkout, main, version and full SHA refs, hostile inputs, separate stdout/stderr and unpredictable delimiters. They do not contact GitHub to install each ref; release/source checks and GitHub Action self-tests cover distribution separately.
-- The published MCP verifier downloads the registered bundle, verifies its SHA-256 and every first-party JavaScript file against the immutable release tag, then performs a real stdio connection and tool calls with a temporary data directory.
+- The published MCP verifier downloads the registered bundle, verifies its SHA-256 against committed verification metadata and every first-party JavaScript file against the immutable release tag, then performs a real stdio connection and tool calls with a temporary data directory.
 - Website automated tests exercise the shipped script against a controlled DOM fixture. Live browser checks are recorded separately from those automated tests.
 
 ## Finding map
@@ -34,7 +36,7 @@ IDs are closure-report labels, not IDs assigned by the source audit. Test paths 
 | H3 | Split session storage paths | Unified filenames and sessions directory | storage.test.ts roundtrip; session lifecycle/history suites |
 | H4 | Refinement loses answers and edits | Persist answers and accumulated edits | audit-closure.test.ts repeated refinement and disk reload; mcp-transport.test.ts |
 | H5 | Hook schema and exit handling | Parse results[0], warn-only and explicit threshold | Execute generated hook on passing and failing prompts in audit-closure.test.ts |
-| H6 | Action injection, output capture and refs | Environment inputs, stderr separation, random delimiter, supported refs | Executed Action-shell matrix in audit-closure.test.ts; Action self-test and SAST |
+| H6 | Action injection, output capture and refs | Environment inputs, stderr separation, random delimiter, supported refs | Executed Action-shell matrix in audit-closure.test.ts; Action self-test and SAST across composite and workflow run blocks |
 | H7 | Concurrent audit writes and fail-open verify | Lock, reread chain head, serialize append, reject malformed chains | auditLog.test.ts; four-process/48-entry test in audit-closure.test.ts |
 | H8 | ReDoS, inconsistent limits, duplicate IDs | Worker timeout, 200-character limit, duplicate rejection | customRules.test.ts timeout; audit-closure.test.ts exact 200/201 boundaries and duplicate IDs |
 | M1 | Missing built-in risk weights | Weights for all 14 rules | reproducibility.test.ts and risk-score.test.ts |
@@ -84,7 +86,7 @@ New website regressions cover initial load with damaged local storage, optimizer
 
 ## Release and live verification
 
-Local engine suite: 877 tests passed across 168 suites. Focused additions: 24 audit-closure tests and one real stdio MCP test. Website workflow regressions: four passed. Dependency audit: zero vulnerabilities. SAST: zero warnings. Obsolete simulated paid-tier tests were replaced by real handler tests; total suite counts reflect that replacement.
+Local engine suite: 878 tests passed across 168 suites. Focused additions: 25 audit-closure tests and one real stdio MCP test. Website checks: eight passed (four governance workflows and four HTML security regressions). Dependency audit: zero vulnerabilities. SAST: zero warnings. Obsolete simulated paid-tier tests were replaced by real handler tests; total suite counts reflect that replacement.
 
 Public release and live-browser results are recorded here after publication.
 
