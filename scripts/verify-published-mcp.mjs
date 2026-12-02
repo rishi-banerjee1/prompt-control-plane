@@ -20,7 +20,10 @@ let client;
 try {
   const response = await fetch(bundleUrl);assert.ok(response.ok);
   const bytes = Buffer.from(await response.arrayBuffer());
-  const sha256 = createHash('sha256').update(bytes).digest('hex');assert.equal(sha256, pkg.fileSha256);
+  const sha256 = createHash('sha256').update(bytes).digest('hex');
+  const releaseMetadata = JSON.parse(execFileSync('git', ['show', `v${version}:server.json`], {encoding:'utf8'}));
+  assert.equal(sha256, releaseMetadata.packages[0].fileSha256, 'bundle must match the checksum committed in the trusted release tag');
+  assert.equal(sha256, pkg.fileSha256);
   const bundle = path.join(dir, 'bundle.mcpb');await writeFile(bundle, bytes, {flag:'wx', mode:0o600});
   const listing = execFileSync('unzip', ['-Z1', bundle], { encoding:'utf8' }).trim().split('\n');
   assert.ok(listing.every(file => !file.startsWith('/') && !file.split('/').includes('..')), 'archive paths must remain inside extraction directory');
