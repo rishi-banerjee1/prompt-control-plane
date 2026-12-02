@@ -66,7 +66,7 @@ See [`action.yml`](action.yml) for every input and output.
 
 ## Use PCP as an MCP server
 
-The MCP server exposes deterministic analysis, policy, compilation, and audit tools. PCP is active in the [official MCP Registry](https://registry.modelcontextprotocol.io/v0.1/servers/io.github.rishi-banerjee1%2Fpcp-engine/versions/latest). Its request to join the [GitHub MCP Registry](https://github.com/github/github-mcp-server/discussions/3934) is awaiting initial manual curation, so PCP is not searchable in GitHub’s registry yet. The release workflow publishes each new MCPB version to the official Registry automatically; GitHub can sync future versions after initial curation.
+The MCP server exposes deterministic analysis, policy, compilation, and audit tools. PCP is active in the [official MCP Registry](https://registry.modelcontextprotocol.io/v0.1/servers/io.github.rishi-banerjee1%2Fpcp-engine/versions/latest). PCP is not searchable in GitHub’s registry yet. The earlier [onboarding discussion](https://github.com/github/github-mcp-server/discussions/3934) was closed and redirected to [GitHub’s publication instructions](https://github.blog/ai-and-ml/generative-ai/how-to-find-install-and-manage-mcp-servers-with-the-github-mcp-registry/#h-how-to-publish-your-own-mcp-server). GitHub catalog inclusion remains a separate external step. The release workflow publishes each new MCPB version to the official Registry automatically.
 
 ## Use the TypeScript API
 

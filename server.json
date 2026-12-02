@@ -12,7 +12,7 @@
     {
       "registryType": "mcpb",
       "identifier": "https://github.com/rishi-banerjee1/prompt-control-plane/releases/download/v5.4.5/pcp-engine-v5.4.5.mcpb",
-      "fileSha256": "5e49bef94e5bb5612a6a031a15665ae018c3b8872388abd8f2e83a7b0890052a",
+      "fileSha256": "1f8401f5e1c681f494fea8d19a5c4604556d74810c0ace5baa5e54262c7e8ef8",
       "transport": {
         "type": "stdio"
       }

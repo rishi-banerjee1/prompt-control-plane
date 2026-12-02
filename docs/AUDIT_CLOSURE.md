@@ -91,7 +91,8 @@ Public release and live-browser results are recorded here after publication.
 ## External exclusions and limits
 
 - npm remains 5.3.3, explicitly excluded. Publishing requires the unavailable package-owning account; no claim of npm version parity is made.
-- GitHub MCP Registry initial curation remains an external manual onboarding decision. The official MCP Registry is a separate verified distribution channel.
+- The earlier GitHub MCP Registry onboarding discussion was closed as the wrong submission forum. GitHub publication instructions require a separate inclusion request; no third-party message was sent. Catalog inclusion is unconfirmed. The official MCP Registry is a separate verified distribution channel.
+- CodeQL alert 36 was corrected by requiring an explicit validated version and constant URL construction. Alert 37 records a scoped mitigation for the intentional download to an exclusive private temporary file, after checksum verification against immutable release metadata. No production rule is disabled.
 - CodeQL alert 35 is an intentional catastrophic-regex timeout fixture, dismissed as used in tests; production scanning remains enabled.
 - Hash chaining cannot prove that a trailing suffix was deleted without a separately trusted checkpoint. Documentation states this limitation.
 - Cross-platform CI runs Linux on Node 20/22. The release is not claimed to have been interactively tested in every MCP desktop client or operating system.
