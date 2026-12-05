@@ -89,7 +89,7 @@ For a client using `mcpServers` (for example, Claude Desktop’s `claude_desktop
 }
 ```
 
-VS Code uses `.vscode/mcp.json` with a `servers` object:
+Visual Studio Code uses `.vscode/mcp.json` with a `servers` object:
 
 ```json
 {
