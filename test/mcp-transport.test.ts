@@ -12,7 +12,22 @@ test('real MCP stdio: initialize, tools, schema defaults, multi-turn persistence
   const env=Object.fromEntries(Object.entries(process.env).filter((e):e is [string,string]=>typeof e[1]==='string'));
   try {
     await client.connect(new StdioClientTransport({command:process.execPath,args:[path.resolve('dist/src/index.js')],env:{...env,PCP_DATA_DIR:dir},stderr:'pipe'}));
-    assert.equal((await client.listTools()).tools.length,20);
+    const tools=(await client.listTools()).tools;
+    assert.equal(tools.length,20);
+    const readme=await readFile('README.md','utf8');
+    const documented=[...readme.matchAll(/^\| `([a-z_]+)` \|/gm)].map(match=>match[1]);
+    assert.deepEqual(documented.sort(),tools.map(tool=>tool.name).sort(),'README must describe every real MCP tool exactly once');
+    const configs=[...readme.matchAll(/```json\n([\s\S]*?)\n```/g)].map(match=>JSON.parse(match[1]));
+    const pkg=JSON.parse(await readFile('package.json','utf8'));
+    const tarball=`https://github.com/rishi-banerjee1/prompt-control-plane/releases/download/v${pkg.version}/pcp-engine-${pkg.version}.tgz`;
+    for(const config of configs.filter(config=>config.mcpServers||config.servers)){
+      const entry=Object.values(config.mcpServers||config.servers)[0] as {command:string,args:string[]};
+      assert.equal(entry.command,'npx');assert.deepEqual(entry.args,['-y',`--package=${tarball}`,'pcp-engine']);
+    }
+    const example=configs.find(config=>config.prompt);
+    assert.ok(example,'README must include pre_flight arguments');
+    const preflight=await client.callTool({name:'pre_flight',arguments:example});
+    assert.ok(!preflight.isError,JSON.stringify(preflight));
     const call=async(name:string,args:Record<string,unknown>)=>{const r=await client.callTool({name,arguments:args});assert.ok(!r.isError,JSON.stringify(r));const c=r.content as Array<{text:string}>;return JSON.parse(c[0].text);};
     await call('configure_optimizer',{threshold:0,default_target:'openai'});
     const first=await call('optimize_prompt',{raw_prompt:'Refactor src/search.ts. Preserve its public API. Return a minimal diff and regression tests.'});assert.equal(first.target,'openai');

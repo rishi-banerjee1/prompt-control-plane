@@ -33,6 +33,8 @@ assert.ok(readme.includes('pass/fail gate across prompt files'), 'README must di
 assert.ok(readme.includes('does not evaluate model outputs'), 'README must define PCP scope accurately');
 assert.ok(readme.includes('subcommand: optimize'), 'README Action example must lead with optimize');
 
+assert.ok(readme.includes(server.packages[0].identifier), 'README must identify the exact Registry MCPB artifact');
+assert.ok(readme.includes('registry type `mcpb`'), 'README must distinguish the Registry package type');
 assert.ok(readme.includes('docs/GITHUB_MCP_CATALOG_REQUEST.md'), 'README must link to the catalog submission packet');
 await access(new URL('../docs/GITHUB_MCP_CATALOG_REQUEST.md', import.meta.url));
 
