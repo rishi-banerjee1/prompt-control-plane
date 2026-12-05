@@ -1,6 +1,6 @@
 # GitHub MCP catalog inclusion request: PCP 5.4.6
 
-Status: sent on December 2, 2026; receipt and a substantive GitHub review reply verified in the maintainer’s mailbox on 2026-12-05. GitHub requested README improvements on December 4, 2026. Those changes are addressed in the current README; a follow-up reply is saved in Gmail Drafts for maintainer review and sending. Catalog approval remains unconfirmed. Searches for `pcp` and `Prompt Control Plane` returned no results in GitHub’s catalog on 2026-12-05. The official MCP Registry remains a separate active 5.4.6 listing. npm publication is excluded.
+Status: sent on December 2, 2026; receipt and a substantive GitHub review reply verified in the maintainer’s mailbox on 2026-12-05. GitHub requested README improvements on December 4, 2026. Those changes are addressed in the current README; the maintainer confirmed sending the edited follow-up reply on 2026-12-05. Catalog approval remains unconfirmed. Searches for `pcp` and `Prompt Control Plane` returned no results in GitHub’s catalog on 2026-12-05. The official MCP Registry remains a separate active 5.4.6 listing. npm publication is excluded.
 
 ## Where and how to submit
 
