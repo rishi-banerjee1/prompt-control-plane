@@ -75,13 +75,13 @@ Mailbox verification confirmed submission, the receipt acknowledgment, and the D
 
 ## GitHub review follow-up
 
-Verified 2026-12-05: GitHub requested the changes below. The original email body above is preserved as submitted. The follow-up reply is saved in Gmail Drafts for the maintainer to review and send.
+Verified 2026-12-05: GitHub requested the changes below. The original email body above is preserved as submitted. The maintainer confirmed sending the edited follow-up reply on 2026-12-05; the detailed verification paragraph was removed from the email at the maintainer’s request.
 
 | GitHub request | Documentation change | Verification |
 | --- | --- | --- |
 | List every MCP tool with a short description | README includes a 20-row MCP tools table | Real stdio tool discovery is compared with the README table in the transport regression |
 | Add client config, required environment, and usage example | README includes command/args for both mcpServers clients and VS Code, optional PCP_DATA_DIR, and pre_flight arguments | JSON configuration is parsed; a real stdio client runs a checksum/source-verified local copy of the documented tarball and example in isolated storage with a minimal environment |
 | Clarify the package/version installed by the Registry | README explicitly identifies MCPB 5.4.6, exact bundle link, manual GitHub tarball, and historical npm 5.3.3 exclusion | Live Registry metadata and release-surface checks |
-| Optionally provide Documentation Link and move publication notes | README usage section is self-contained; publication notes moved to Distribution status and this packet | Follow-up draft provides https://getpcp.site/docs.html and the README link; no public issue URL was identified to edit |
+| Optionally provide Documentation Link and move publication notes | README usage section is self-contained; publication notes moved to Distribution status and this packet | The follow-up provides https://getpcp.site/docs.html and the README link; no public issue URL was identified to edit |
 
 Catalog checks: [short-name search](https://github.com/mcp?search=pcp), [full-name search](https://github.com/mcp?search=Prompt+Control+Plane). Both returned no matching MCPs. Acknowledgment and requested changes do not establish acceptance or a live listing.
