@@ -100,7 +100,7 @@ const publishedTag = new URL(latestRelease.headers.get('location'), latestReleas
 assert.match(publishedTag, /^v\d+\.\d+\.\d+$/);
 assert.equal(marketplace.releaseData.latestRelease?.tagName, publishedTag, 'Marketplace must match the latest published GitHub release');
 assert.ok(marketplace.readmeHtml.includes('subcommand: optimize'), 'Marketplace README must position optimize as the primary Action command');
-assert.ok(marketplace.readmeHtml.includes('href="https://registry.modelcontextprotocol.io/v0.1/servers/io.github.rishi-banerjee1%2Fpcp-engine/versions/latest"'), 'Marketplace README must link to the active official MCP Registry listing');
+assert.ok([registryUrl, distribution.officialRegistry.url].some(url => marketplace.readmeHtml.includes(`href="${url}"`)), 'Marketplace README must link to the active official MCP Registry listing or its verified version');
 const publicReadmeResponse = await fetch('https://raw.githubusercontent.com/rishi-banerjee1/prompt-control-plane/refs/heads/main/README.md');
 assert.ok(publicReadmeResponse.ok, 'public README must be reachable');
 const publicReadme = await publicReadmeResponse.text();
