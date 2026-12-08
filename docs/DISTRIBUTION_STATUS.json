@@ -1,0 +1,19 @@
+{
+  "version": "5.4.6",
+  "githubCatalog": {
+    "approval": "approved",
+    "publication": "pending",
+    "approvalReceivedOn": "2026-12-08",
+    "verifiedOn": "2026-12-08",
+    "expectedPublicationWindow": "5 to 7 business days",
+    "listingUrl": null,
+    "searchUrl": "https://github.com/mcp?search=Prompt+Control+Plane"
+  },
+  "officialRegistry": {
+    "status": "active",
+    "url": "https://registry.modelcontextprotocol.io/v0.1/servers/io.github.rishi-banerjee1%2Fpcp-engine/versions/5.4.6",
+    "packageUrl": "https://github.com/rishi-banerjee1/prompt-control-plane/releases/download/v5.4.6/pcp-engine-v5.4.6.mcpb",
+    "sha256": "4babc18ec4afc997586d3331495e704494cac5e48dfdfbb457fce99c3b36b4e5"
+  },
+  "npmPublication": "excluded"
+}
