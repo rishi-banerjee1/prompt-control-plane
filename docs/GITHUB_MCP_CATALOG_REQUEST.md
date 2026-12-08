@@ -1,12 +1,12 @@
 # GitHub MCP catalog inclusion request: PCP 5.4.6
 
-Status: sent on December 2, 2026; receipt and a substantive GitHub review reply verified in the maintainer’s mailbox on 2026-12-05. GitHub requested README improvements on December 4, 2026. Those changes are addressed in the current README; the maintainer confirmed sending the edited follow-up reply on 2026-12-05. Catalog approval remains unconfirmed. Searches for `pcp` and `Prompt Control Plane` returned no results in GitHub’s catalog on 2026-12-05. The official MCP Registry remains a separate active 5.4.6 listing. npm publication is excluded.
+Status: GitHub approved PCP 5.4.6 for catalog inclusion. Approval was received on 2026-12-08 (India time), after the README review and follow-up. GitHub asks for 5 to 7 business days for publication and says no further action or reply is needed. Public catalog searches for `pcp` and `Prompt Control Plane` still returned no results on 2026-12-08. Approval is verified; a live GitHub catalog listing and its version remain unverified. The separate official MCP Registry entry is active and still points to the 5.4.6 MCPB and matching checksum. npm publication is excluded.
 
 ## Where and how to submit
 
 The request below was sent to **partnerships@github.com** from the maintainer’s email account. [GitHub’s published instructions](https://github.blog/ai-and-ml/generative-ai/how-to-find-install-and-manage-mcp-servers-with-the-github-mcp-registry/#h-how-to-publish-your-own-mcp-server) direct maintainers to publish to the official MCP Registry, then email that address to request inclusion. The guide does not prescribe a mandatory email template or attachment checklist. The details below support technical review.
 
-The earlier [onboarding discussion](https://github.com/github/github-mcp-server/discussions/3934) was closed as the wrong forum. Do not reopen it or file a product bug as an inclusion request. Official Registry publication and GitHub catalog approval are separate steps; there is no confirmed approval or turnaround date.
+The earlier [onboarding discussion](https://github.com/github/github-mcp-server/discussions/3934) was closed as the wrong forum. Do not reopen it or file a product bug as an inclusion request. Official Registry publication, GitHub approval, and public catalog availability are separate steps. Approval is complete; publication is pending within GitHub’s stated window.
 
 ## Submitted request text
 
@@ -71,7 +71,7 @@ shasum -a 256 pcp-engine-v5.4.6.mcpb
 
 For a compatible MCPB host, install the verified bundle using that host’s extension installer. For other stdio hosts, use the version-pinned GitHub tarball configuration in the [developer reference](https://getpcp.site/docs.html#getting-started). Restart the host, confirm the server initializes and exposes 20 tools, then call `pre_flight` with a synthetic prompt. Installing a server alone does not enforce checks on every host prompt; configure the desired tool, hook, application, or CI workflow explicitly.
 
-Mailbox verification confirmed submission, the receipt acknowledgment, and the December 4 GitHub review. Record further replies and any verified catalog URL in the project checkpoint. Keep public status as inclusion unconfirmed until a GitHub listing URL is verified. Approval, catalog availability, and downstream refresh timing are external to this repository. Future requests must reverify their own version and checksums; this packet is intentionally pinned to 5.4.6.
+Mailbox verification confirmed submission, acknowledgment, the README review, and the approval received on 2026-12-08. The approval email was sent on December 7, 2026 at 11:33 PST and arrived on December 8 in India. GitHub says publication may take 5 to 7 business days; no reply is needed. Public search still returns zero results, so there is no verified listing URL or GitHub-catalog package version yet. Keep approval and availability separate in public copy. The official Registry version, exact MCPB URL and SHA-256 were rechecked against committed server.json and remain 5.4.6. Future releases must reverify their own metadata; this packet remains pinned to 5.4.6.
 
 ## GitHub review follow-up
 
@@ -84,4 +84,4 @@ Verified 2026-12-05: GitHub requested the changes below. The original email body
 | Clarify the package/version installed by the Registry | README explicitly identifies MCPB 5.4.6, exact bundle link, manual GitHub tarball, and historical npm 5.3.3 exclusion | Live Registry metadata and release-surface checks |
 | Optionally provide Documentation Link and move publication notes | README usage section is self-contained; publication notes moved to Distribution status and this packet | The follow-up provides https://getpcp.site/docs.html and the README link; no public issue URL was identified to edit |
 
-Catalog checks: [short-name search](https://github.com/mcp?search=pcp), [full-name search](https://github.com/mcp?search=Prompt+Control+Plane). Both returned no matching MCPs. Acknowledgment and requested changes do not establish acceptance or a live listing.
+Catalog checks: [short-name search](https://github.com/mcp?search=pcp), [full-name search](https://github.com/mcp?search=Prompt+Control+Plane). Both returned no matching MCPs on 2026-12-08. Approval is confirmed by the later email, while a live listing remains pending. See [distribution status](DISTRIBUTION_STATUS.json).
