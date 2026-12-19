@@ -19,7 +19,9 @@ jobs:
         with:
           node-version: 22
       - name: Verify release and MCP Registry surfaces
-        run: node scripts/check-release-surfaces.mjs
+        run: |
+          node --test scripts/github-catalog.test.mjs
+          node scripts/check-release-surfaces.mjs
 
   test:
     name: Test (Node ${{ matrix.node-version }})
