@@ -2,12 +2,12 @@
   "version": "5.4.6",
   "githubCatalog": {
     "approval": "approved",
-    "publication": "pending",
+    "publication": "published",
     "approvalReceivedOn": "2026-12-08",
-    "verifiedOn": "2026-12-09",
-    "expectedPublicationWindow": "5 to 7 business days",
-    "listingUrl": null,
-    "searchUrl": "https://github.com/mcp?search=Prompt+Control+Plane"
+    "verifiedOn": "2026-12-19",
+    "listingUrl": "https://github.com/mcp/rishi-banerjee1/pcp-engine",
+    "searchUrl": "https://github.com/mcp?search=Prompt+Control+Plane",
+    "listedVersion": "5.4.6"
   },
   "officialRegistry": {
     "status": "active",

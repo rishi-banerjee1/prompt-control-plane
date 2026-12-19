@@ -172,6 +172,6 @@ The audit closure report and verification evidence are maintained in [docs/AUDIT
 
 ## Distribution status and catalog review
 
-GitHub approved PCP 5.4.6 for MCP catalog inclusion; publication is pending. PCP is not searchable in GitHub’s registry yet. The approval received on December 8, 2026 (India time) asks for 5 to 7 business days for publication. This is an expected window, not a confirmed listing date. The [official MCP Registry entry](https://registry.modelcontextprotocol.io/v0.1/servers/io.github.rishi-banerjee1%2Fpcp-engine/versions/5.4.6) is already active and points to the verified 5.4.6 MCPB bundle.
+PCP 5.4.6 is [live in the GitHub MCP catalog](https://github.com/mcp/rishi-banerjee1/pcp-engine), verified on 2026-12-19. The listing exposes the current MCPB package over local stdio, with the same download URL and SHA-256 as [server.json](server.json). The [official MCP Registry entry](https://registry.modelcontextprotocol.io/v0.1/servers/io.github.rishi-banerjee1%2Fpcp-engine/versions/5.4.6) is also active at 5.4.6.
 
 The [submission packet and review status](docs/GITHUB_MCP_CATALOG_REQUEST.md) record the publication process separately from MCP usage. The earlier [onboarding discussion](https://github.com/github/github-mcp-server/discussions/3934) was closed as the wrong forum. The release workflow publishes new MCPB versions to the official Registry; GitHub catalog publication is a separate step. The [distribution status record](docs/DISTRIBUTION_STATUS.json) distinguishes approval from a live listing.

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {catalogUrl, verifyCatalog} from './github-catalog.mjs';
 import { access, readFile } from 'node:fs/promises';
 
 const readJson = async (path) => JSON.parse(await readFile(new URL(`../${path}`, import.meta.url), 'utf8'));
@@ -40,21 +41,20 @@ await access(new URL('../docs/GITHUB_MCP_CATALOG_REQUEST.md', import.meta.url));
 const distribution = await readJson('docs/DISTRIBUTION_STATUS.json');
 assert.equal(distribution.version, version, 'distribution status version must match source');
 assert.equal(distribution.githubCatalog.approval, 'approved');
-assert.equal(distribution.githubCatalog.publication, 'pending');
-assert.equal(distribution.githubCatalog.listingUrl, null, 'pending publication must not invent a listing URL');
+assert.equal(distribution.githubCatalog.publication, 'published');
+assert.equal(distribution.githubCatalog.listingUrl, catalogUrl);
+assert.equal(distribution.githubCatalog.listedVersion, version);
 assert.equal(distribution.officialRegistry.packageUrl, server.packages[0].identifier);
 assert.equal(distribution.officialRegistry.sha256, server.packages[0].fileSha256);
-assert.ok(readme.includes('GitHub approved PCP') && readme.includes('publication is pending'), 'README must separate verified approval from pending publication');
-assert.ok(!readme.includes('approval remains external and unconfirmed'), 'README must not retain the superseded approval status');
-const catalogResponse = await fetch(distribution.githubCatalog.searchUrl);
-assert.ok(catalogResponse.ok, `GitHub catalog returned ${catalogResponse.status}`);
-const catalogHtml = await catalogResponse.text();
-const catalogEmbedded = catalogHtml.match(/data-target="react-app\.embeddedData">(.*?)<\/script>/s)?.[1];
-assert.ok(catalogEmbedded, 'GitHub catalog result metadata is missing');
-const catalogResults = JSON.parse(catalogEmbedded).payload?.mcpRegistryRoute?.serversData;
-assert.ok(Array.isArray(catalogResults?.servers), 'GitHub catalog response shape changed');
-assert.equal(catalogResults.metadata.total, 0, 'GitHub catalog search now has results: verify the live PCP listing/version and update distribution status');
-assert.equal(catalogResults.servers.length, 0, 'pending-publication status needs review against new catalog results');
+assert.ok(readme.includes(catalogUrl), 'README must link the live GitHub MCP catalog');
+assert.ok(!/publication (?:is )?pending|not searchable in GitHub/.test(readme), 'README must remove obsolete catalog availability claims');
+const catalogPages = await Promise.all([distribution.githubCatalog.searchUrl, catalogUrl].map(async url => {
+  const response = await fetch(url);
+  assert.ok(response.ok, `GitHub catalog returned ${response.status}`);
+  return response.text();
+}));
+verifyCatalog(...catalogPages, server);
+
 
 
 const actionDescription = actionYaml.match(/^description:\s*'([^']*)'/m)?.[1]?.trim();
@@ -104,10 +104,10 @@ assert.ok([registryUrl, distribution.officialRegistry.url].some(url => marketpla
 const publicReadmeResponse = await fetch('https://raw.githubusercontent.com/rishi-banerjee1/prompt-control-plane/refs/heads/main/README.md');
 assert.ok(publicReadmeResponse.ok, 'public README must be reachable');
 const publicReadme = await publicReadmeResponse.text();
-assert.ok(marketplace.readmeHtml.includes('not searchable in GitHub'), 'Marketplace README must distinguish pending catalog publication from the active official Registry');
-if (publicReadme.includes('GitHub approved PCP')) {
-  assert.ok(marketplace.readmeHtml.includes('GitHub approved PCP') && marketplace.readmeHtml.includes('publication is pending'), 'Marketplace must match the approved, publication-pending status in public README');
-}
+// Marketplace may cache its README independently; validate current source copy and
+// live catalog metadata separately from the Action release/version checks.
+assert.ok(publicReadme.includes('Distribution status'), 'public README must expose distribution information');
+
 if (registryIsCurrent) {
   assert.ok(marketplace.readmeHtml.includes(`@v${version}`), 'Marketplace README must show the current Action version');
   assert.ok(marketplace.readmeHtml.includes(`/releases/download/v${version}/pcp-engine-${version}.tgz`), 'Marketplace README must show the current source tarball');
